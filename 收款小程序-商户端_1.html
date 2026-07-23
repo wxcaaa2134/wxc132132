@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>收银商户</title>
+    <style>
+        /* ===== 全局重置 ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f2f6fc; color: #1f2a3a; min-height: 100vh; padding-bottom: 64px; }
+        .app-container { max-width: 420px; margin: 0 auto; padding: 12px 0 0; position: relative; }
+        .page { display: none; animation: fadeIn 0.3s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .card { background: #ffffff; border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+        .card-title { font-size: 14px; font-weight: 600; color: #6b7a8f; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+        .badge { font-size: 10px; background: #eef3ff; color: #4a6cf7; padding: 0 8px; border-radius: 20px; line-height: 18px; font-weight: 500; }
+
+        /* ===== 顶部导航 ===== */
+        .header { position: sticky; top: 0; left: 0; right: 0; z-index: 100; background: #ffffff; padding: 0 16px; height: 44px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f0f4fa; margin-bottom: 0; border-radius: 0; box-shadow: none; }
+        .header .title { font-size: 17px; font-weight: 600; color: #1f2a3a; }
+        .header .sub { display: none; }
+        .header .right { display: flex; align-items: center; gap: 12px; }
+        .header .center-title { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 600; color: #1f2a3a; }
+        .header .left { width: 44px; text-align: center; }
+
+        /* ===== 底部导航 ===== */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; max-width: 420px; margin: 0 auto; background: #ffffff; border-top: 1px solid #eef3ff; display: flex; justify-content: space-around; align-items: center; height: 64px; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,0.05); z-index: 100; }
+        .bottom-nav .nav-item { flex: 1; text-align: center; padding: 8px 0; font-size: 12px; color: #8a9bb0; cursor: pointer; transition: color 0.2s; background: transparent; border: none; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .bottom-nav .nav-item .nav-icon { font-size: 22px; line-height: 1; }
+        .bottom-nav .nav-item.active { color: #4a6cf7; font-weight: 600; }
+        .bottom-nav .nav-item.active .nav-icon { color: #4a6cf7; }
+
+        /* ===== 首页（收银） ===== */
+        .page-home .header { background: #f0e8ff; }
+        .today-stats { display: flex; justify-content: space-around; background: #f8faff; border-radius: 12px; padding: 12px 10px; margin-bottom: 14px; border: 1px solid #eef3ff; }
+        .today-stats .ts-item { text-align: center; flex: 1; }
+        .today-stats .ts-item .ts-label { font-size: 12px; color: #8a9bb0; font-weight: 500; }
+        .today-stats .ts-item .ts-value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+        .today-stats .ts-item .ts-value.blue { color: #4a6cf7; }
+        .today-stats .ts-item .ts-value.dark { color: #1f2a3a; }
+        .amount-display { display: flex; align-items: baseline; justify-content: center; padding: 12px 0 8px; border-bottom: 2px solid #eef3ff; margin-bottom: 16px; }
+        .amount-display .currency { font-size: 22px; font-weight: 600; color: #4a6cf7; margin-right: 4px; }
+        .amount-display .amount-input { font-size: 44px; font-weight: 700; color: #1f2a3a; background: transparent; border: none; outline: none; width: 200px; text-align: center; font-family: inherit; letter-spacing: 1px; }
+        .amount-display .amount-input::placeholder { color: #c8d2e0; font-weight: 400; font-size: 28px; }
+        #noteInput { width: 100%; padding: 10px 14px; border: 1px solid #dce3ef; border-radius: 10px; font-size: 14px; color: #1f2a3a; outline: none; font-family: inherit; height: 44px; margin-top: 8px; margin-bottom: 8px; background: #fff; }
+        #noteInput:focus { border-color: #4a6cf7; }
+        #noteInput::placeholder { color: #bcc8d8; }
+        .generate-btn { width: 100%; padding: 14px 0; margin-top: 8px; border: none; border-radius: 14px; background: linear-gradient(135deg, #4a6cf7 0%, #6a4cf7 100%); color: #fff; font-size: 18px; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 6px 20px rgba(74,108,247,0.30); font-family: inherit; letter-spacing: 1px; }
+        .generate-btn:active { transform: scale(0.97); box-shadow: 0 3px 12px rgba(74,108,247,0.25); }
+        .generate-btn:disabled { opacity: 0.5; pointer-events: none; }
+
+        /* ===== 首页 - 支付成功订单列表（10笔） ===== */
+        .order-success-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f4fa; }
+        .order-success-item:last-child { border-bottom: none; }
+        .order-success-item .osi-left { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+        .order-success-item .osi-amount { font-size: 16px; font-weight: 600; }
+        .order-success-item .osi-meta { font-size: 12px; color: #8a9bb0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .order-success-item .osi-meta .osi-id { font-family: monospace; font-size: 11px; color: #6b7a8f; }
+        .order-success-item .osi-right { font-size: 14px; color: #bcc8d8; margin-left: 8px; }
+        .view-all-btn { width: 100%; padding: 12px 0; margin-top: 8px; border: 1px solid #eef3ff; border-radius: 12px; background: #f8faff; color: #4a5a72; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.15s; font-family: inherit; }
+        .view-all-btn:active { background: #e6edff; }
+
+        /* ===== 账单页 ===== */
+        .sticky-filter-card { position: sticky; top: 0; z-index: 50; background: #ffffff; border-radius: 16px 16px 0 0; padding: 10px 18px 10px 18px; margin-top: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+        .bill-filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; border-bottom: 1px solid #f0f4fa; padding-bottom: 8px; margin-bottom: 10px; }
+        .bill-filter-bar .filter-left { flex: 0.5; min-width: 0; }
+        .bill-filter-bar .filter-left .time-trigger { width: 100%; padding: 6px 10px; border: 1px solid #dce3ef; border-radius: 16px; background: #fff; font-size: 13px; color: #1f2a3a; cursor: pointer; font-family: inherit; height: 34px; display: flex; align-items: center; justify-content: space-between; transition: background 0.15s; }
+        .bill-filter-bar .filter-left .time-trigger:active { background: #f5f8ff; }
+        .bill-filter-bar .filter-left .time-trigger .arrow { font-size: 11px; color: #8a9bb0; margin-left: 4px; }
+        .bill-filter-bar .filter-right { flex: 0.5; min-width: 0; }
+        .bill-filter-bar .filter-right .filter-trigger { width: 100%; padding: 6px 10px; border: 1px solid #dce3ef; border-radius: 16px; background: #fff; font-size: 13px; color: #1f2a3a; cursor: pointer; font-family: inherit; height: 34px; display: flex; align-items: center; justify-content: space-between; transition: background 0.15s; }
+        .bill-filter-bar .filter-right .filter-trigger:active { background: #f5f8ff; }
+        .bill-filter-bar .filter-right .filter-trigger .arrow { font-size: 11px; color: #8a9bb0; margin-left: 4px; }
+        .bill-filter-bar .filter-right .filter-trigger .badge-dot { display: inline-block; width: 6px; height: 6px; background: #4a6cf7; border-radius: 50%; margin-left: 4px; flex-shrink: 0; }
+        .bill-filter-bar .filter-right .filter-trigger .badge-dot.hidden { display: none; }
+        .bill-filter-bar .report-entry { flex: 0.4; display: flex; justify-content: flex-end; }
+        .bill-filter-bar .report-entry .report-link { font-size: 13px; color: #4a6cf7; cursor: pointer; background: none; border: none; font-family: inherit; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 16px; transition: all 0.15s; }
+        .bill-filter-bar .report-entry .report-link:active { background: #f0f4ff; }
+        .bill-filter-bar .report-entry .report-link .arrow { font-size: 12px; }
+
+        /* 账单页统计卡片 - 四个卡片，无额外小字 */
+        .bill-summary { display: flex; flex-wrap: wrap; justify-content: space-around; background: #f8faff; border-radius: 12px; padding: 12px 10px; border: 1px solid #eef3ff; cursor: default; margin-bottom: 10px; }
+        .bill-summary .bs-item { text-align: center; flex: 1; min-width: 70px; }
+        .bill-summary .bs-item .bs-label { font-size: 12px; color: #8a9bb0; font-weight: 500; }
+        .bill-summary .bs-item .bs-value { font-size: 18px; font-weight: 700; margin-top: 2px; }
+        .bill-summary .bs-item .bs-value.blue { color: #4a6cf7; }
+        .bill-summary .bs-item .bs-value.red { color: #e53935; }
+        .bill-summary .bs-item .bs-value.dark { color: #1f2a3a; }
+        .bill-note { font-size: 11px; color: #bcc8d8; text-align: center; margin-top: 0px; margin-bottom: 6px; }
+
+        /* ===== 订单列表 ===== */
+        .order-list-container { max-height: none; overflow-y: visible; }
+        .order-list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f4fa; cursor: pointer; transition: background 0.15s; }
+        .order-list-item:active { background: #f8faff; }
+        .order-list-item:last-child { border-bottom: none; }
+        .order-list-item .ol-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .order-list-item .ol-icon { flex-shrink: 0; }
+        .order-list-item .ol-info { display: flex; flex-direction: column; gap: 2px; }
+        .order-list-item .ol-channel-name { font-size: 15px; font-weight: 600; color: #1f2a3a; }
+        .order-list-item .ol-meta { font-size: 12px; color: #8a9bb0; display: flex; justify-content: space-between; align-items: center; width: 100%; }
+        .order-list-item .ol-meta span:last-child { margin-left: 12px; }
+        .order-list-item .ol-status { font-size: 11px; padding: 2px 10px; border-radius: 12px; font-weight: 500; flex-shrink: 0; }
+        .order-list-item .ol-status.pending { background: #FFF3E0; color: #E65100; }
+        .order-list-item .ol-status.success { background: #e8f8ee; color: #07c160; }
+        .order-list-item .ol-status.closed { background: #ECEFF1; color: #546E7A; }
+        .order-list-item .ol-status.refunded { background: #FFEBEE; color: #C62828; }
+        .order-list-item .ol-status.partial_refunded { background: #F3E5F5; color: #7B1FA2; }
+        .order-list-item .ol-status.refunding { background: #E3F2FD; color: #1565C0; }
+        .order-list-item .ol-refund-amount { font-size: 12px; color: #f57f17; }
+        .order-list-item .ol-right { font-size: 18px; font-weight: 700; color: #1f2a3a; text-align: right; margin-left: 12px; }
+        .empty-state { text-align: center; color: #bcc8d8; font-size: 14px; padding: 30px 0; }
+
+        /* ===== 报表页 ===== */
+        .page-report { padding-top: 12px; }
+        .page-report .header { margin-bottom: 12px; }
+        .page-report .back-btn { font-size: 14px; color: #4a6cf7; background: none; border: none; cursor: pointer; font-family: inherit; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; transition: background 0.15s; }
+        .page-report .back-btn:active { background: #f0f4ff; }
+        /* 月份选择按钮 */
+        .report-filter { display: flex; align-items: center; padding: 8px 0; margin-bottom: 12px; }
+        .month-select-btn { width: 100%; max-width: 200px; padding: 8px 16px; border-radius: 20px; border: 1px solid #dce3ef; background: #fff; font-size: 14px; color: #1f2a3a; font-family: inherit; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.15s; }
+        .month-select-btn:active { background: #f5f8ff; }
+        .month-select-btn .arrow { font-size: 12px; color: #8a9bb0; }
+
+        /* 四项核心统计卡片（报表页） */
+        .report-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+        .report-stats .rs-item { flex: 1 1 45%; background: #f8faff; border-radius: 12px; padding: 12px 10px; border: 1px solid #eef3ff; text-align: center; min-width: 80px; }
+        .report-stats .rs-item .rs-label { font-size: 12px; color: #8a9bb0; font-weight: 500; }
+        .report-stats .rs-item .rs-value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+        .report-stats .rs-item .rs-value.blue { color: #4a6cf7; }
+        .report-stats .rs-item .rs-value.red { color: #e53935; }
+        .report-stats .rs-item .rs-value.dark { color: #1f2a3a; }
+
+        /* 支付渠道分布 */
+        .channel-grid { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-around; }
+        .channel-grid .ch-item { text-align: center; flex: 1 1 80px; padding: 8px 0; }
+        .channel-grid .ch-item .ch-name { font-size: 13px; color: #6b7a8f; margin-bottom: 4px; }
+        .channel-grid .ch-item .ch-amount { font-size: 16px; font-weight: 600; color: #1f2a3a; }
+        .channel-grid .ch-item .ch-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+        .no-data { color: #bcc8d8; text-align: center; padding: 20px 0; font-size: 14px; }
+
+        /* 每日成交趋势 */
+        .trend-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+        .trend-wrapper .trend-inner { display: flex; gap: 6px; align-items: flex-end; min-width: 100%; height: 120px; padding: 4px 0; }
+        .trend-wrapper .trend-bar-wrap { flex: 0 0 30px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .trend-wrapper .trend-bar-wrap .bar { width: 20px; background: #7c3aed; border-radius: 4px 4px 0 0; min-height: 4px; transition: height 0.3s; }
+        .trend-wrapper .trend-bar-wrap .bar-label { font-size: 10px; color: #8a9bb0; }
+        .trend-wrapper .trend-bar-wrap .bar-value { font-size: 9px; font-weight: 500; color: #1f2a3a; }
+
+        /* 数据明细表格 */
+        .detail-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .detail-table th { background: #f8faff; padding: 10px 8px; text-align: left; font-weight: 500; color: #6b7a8f; border-bottom: 2px solid #eef3ff; font-size: 12px; }
+        .detail-table td { padding: 10px 8px; border-bottom: 1px solid #f0f4fa; }
+        .detail-table .amount { font-weight: 500; color: #1f2a3a; }
+
+        /* ===== 模态框 & 弹窗 ===== */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px; animation: fadeIn 0.25s ease; }
+        .modal-overlay.active { display: flex; }
+        .modal-box { background: #ffffff; border-radius: 20px; max-width: 380px; width: 100%; padding: 24px 20px 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.25); animation: modalSlideUp 0.3s ease; max-height: 85vh; display: flex; flex-direction: column; }
+        @keyframes modalSlideUp { from { transform: translateY(20px) scale(0.96); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+        .modal-box .modal-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid #f0f4fa; flex-shrink: 0; }
+        .modal-box .modal-header .modal-title { font-size: 17px; font-weight: 600; color: #1f2a3a; }
+        .modal-box .modal-header .modal-close { background: none; border: none; font-size: 24px; color: #bcc8d8; cursor: pointer; padding: 0 4px; line-height: 1; }
+        .modal-box .modal-body { padding: 16px 0 4px; overflow-y: auto; flex: 1; }
+        .modal-box .modal-body .detail-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f5f7fa; font-size: 14px; color: #1f2a3a; }
+        .modal-box .modal-body .detail-item .label { color: #8a9bb0; }
+        .modal-box .modal-body .detail-item .value { font-weight: 500; text-align: right; }
+        .modal-box .modal-body .detail-actions { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .modal-box .modal-body .detail-actions button { flex: 1; padding: 12px 0; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.15s; min-width: 80px; }
+        .modal-box .modal-body .detail-actions .btn-danger { background: #e53935; color: #fff; }
+        .modal-box .modal-body .detail-actions .btn-danger:active { transform: scale(0.96); opacity: 0.85; }
+        .modal-box .modal-body .detail-actions .btn-secondary { background: #f0f4fa; color: #4a5a72; }
+        .modal-box .modal-body .detail-actions .btn-close-order { background: #fff3e0; color: #e67e22; }
+        .refund-list { margin-top: 8px; border-top: 1px solid #f0f4fa; padding-top: 8px; }
+        .refund-list .refund-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f5f7fa; font-size: 13px; color: #1f2a3a; }
+        .refund-list .refund-item:last-child { border-bottom: none; }
+        .refund-list .refund-item .refund-amount { font-weight: 500; color: #e53935; }
+        .refund-list .refund-item .refund-id { font-family: monospace; font-size: 12px; color: #6b7a8f; }
+        .refund-list .refund-item .refund-time { font-size: 12px; color: #8a9bb0; }
+        .refund-list .refund-item .refund-status { font-size: 12px; color: #07c160; }
+        .refund-list .refund-item .refund-status.pending { color: #f57f17; }
+
+        .qr-modal .modal-box { max-width: 360px; }
+        .qr-modal .modal-body { text-align: center; }
+        .qr-modal .modal-body .qr-display img { width: 180px; height: 180px; border-radius: 12px; border: 1px solid #eef3ff; padding: 8px; background: #fff; }
+        .qr-modal .modal-body .qr-amount { font-size: 22px; font-weight: 700; color: #1f2a3a; margin-top: 12px; }
+        .qr-modal .modal-body .qr-amount span { color: #4a6cf7; }
+        .qr-modal .modal-body .qr-note { font-size: 13px; color: #8a9bb0; margin-top: 4px; }
+        .qr-modal .modal-body .qr-expire { font-size: 13px; color: #f9a825; font-weight: 500; margin-top: 4px; }
+        .qr-modal .modal-body .qr-hint { font-size: 12px; color: #aab7c9; margin-top: 8px; }
+        .qr-modal .modal-footer { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+        .qr-modal .modal-footer .modal-btn { padding: 10px 0; border: none; border-radius: 20px; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s; width: 100%; }
+        .qr-modal .modal-footer .modal-btn.btn-secondary { background: #f0f4fa; color: #4a5a72; }
+        .qr-modal .modal-footer .modal-btn.btn-secondary:active { background: #e0e6f0; }
+        .qr-modal .modal-footer .modal-btn:disabled { opacity: 0.5; pointer-events: none; }
+
+        /* ===== 底部弹窗（用于时间筛选） ===== */
+        .sheet-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(2px); z-index: 300; display: none; align-items: flex-end; justify-content: center; }
+        .sheet-overlay.active { display: flex; }
+        .sheet { background: #ffffff; border-radius: 20px 20px 0 0; max-width: 420px; width: 100%; padding: 20px 18px 28px; box-shadow: 0 -8px 40px rgba(0,0,0,0.12); animation: sheetSlideUp 0.35s ease; max-height: 75vh; display: flex; flex-direction: column; }
+        @keyframes sheetSlideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .sheet .sheet-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #f0f4fa; flex-shrink: 0; }
+        .sheet .sheet-header .sheet-title { font-size: 17px; font-weight: 600; color: #1f2a3a; }
+        .sheet .sheet-header .sheet-close { background: none; border: none; font-size: 24px; color: #bcc8d8; cursor: pointer; padding: 0 4px; line-height: 1; }
+        .sheet .sheet-body { flex: 1; overflow-y: auto; padding: 12px 0 8px; }
+        .sheet .sheet-body .sheet-group { margin-bottom: 16px; }
+        .sheet .sheet-body .sheet-group label { display: block; font-size: 13px; font-weight: 500; color: #6b7a8f; margin-bottom: 5px; }
+        .sheet .sheet-body .sheet-group select, .sheet .sheet-body .sheet-group input { width: 100%; padding: 10px 14px; border: 1px solid #dce3ef; border-radius: 10px; font-size: 14px; color: #1f2a3a; background: #fff; outline: none; font-family: inherit; appearance: auto; height: 44px; }
+        .sheet .sheet-body .sheet-group select:focus, .sheet .sheet-body .sheet-group input:focus { border-color: #4a6cf7; }
+        .sheet .sheet-body .sheet-group .amount-row { display: flex; gap: 10px; }
+        .sheet .sheet-body .sheet-group .amount-row input { flex: 1; }
+        .sheet .sheet-footer { display: flex; gap: 10px; padding-top: 14px; border-top: 1px solid #f0f4fa; flex-shrink: 0; margin-top: 4px; }
+        .sheet .sheet-footer button { flex: 1; padding: 12px 0; border: none; border-radius: 14px; font-size: 15px; font-weight: 500; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+        .sheet .sheet-footer .btn-reset { background: #f0f4fa; color: #4a5a72; }
+        .sheet .sheet-footer .btn-reset:active { background: #e0e6f0; }
+        .sheet .sheet-footer .btn-apply { background: #4a6cf7; color: #fff; box-shadow: 0 4px 12px rgba(74,108,247,0.2); }
+        .sheet .sheet-footer .btn-apply:active { transform: scale(0.96); opacity: 0.85; }
+
+        /* 滚轮选择器通用 */
+        .tp-tabs { display: flex; border-bottom: 1px solid #f0f4fa; margin-bottom: 12px; }
+        .tp-tabs .tp-tab { flex: 1; padding: 8px 0; text-align: center; font-size: 14px; font-weight: 500; color: #8a9bb0; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tp-tabs .tp-tab.active { color: #4a6cf7; border-bottom-color: #4a6cf7; }
+
+        /* 自定义日期展示区域 */
+        .custom-date-range { display: flex; gap: 10px; padding: 8px 0; }
+        .custom-date-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #f8faff; border-radius: 10px; border: 1px solid #eef3ff; flex: 1; }
+        .custom-date-row .label { font-size: 13px; color: #6b7a8f; }
+        .custom-date-row .date-display { font-size: 14px; color: #1f2a3a; font-weight: 500; padding: 4px 8px; border-radius: 6px; background: #fff; border: 1px solid #dce3ef; cursor: pointer; min-width: 80px; text-align: center; }
+        .custom-date-row .date-display:active { background: #f0f4ff; }
+
+        /* 滚轮容器（用于按月份） */
+        .picker-container { display: flex; gap: 12px; justify-content: center; padding: 12px 0 6px; height: 180px; position: relative; overflow: hidden; }
+        .picker-container::before, .picker-container::after { content: ''; position: absolute; left: 0; right: 0; height: 50%; pointer-events: none; z-index: 2; }
+        .picker-container::before { top: 0; background: linear-gradient(to bottom, rgba(255,255,255,0.95), rgba(255,255,255,0)); }
+        .picker-container::after { bottom: 0; background: linear-gradient(to top, rgba(255,255,255,0.95), rgba(255,255,255,0)); }
+        .picker-container .picker-col { flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch; max-height: 180px; padding: 60px 0; scrollbar-width: none; }
+        .picker-container .picker-col::-webkit-scrollbar { display: none; }
+        .picker-container .picker-col .picker-item { height: 36px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #1f2a3a; scroll-snap-align: center; transition: color 0.2s, transform 0.2s; padding: 0 4px; }
+        .picker-container .picker-col .picker-item.active { color: #4a6cf7; font-weight: 600; transform: scale(1.05); }
+        .picker-container .picker-col .picker-item.empty { color: #bcc8d8; font-size: 14px; font-weight: 400; }
+        .picker-container .picker-indicator { position: absolute; top: 50%; left: 10%; right: 10%; height: 36px; transform: translateY(-50%); border-top: 1px solid #eef3ff; border-bottom: 1px solid #eef3ff; pointer-events: none; z-index: 1; border-radius: 4px; }
+
+        /* 日期滚轮弹窗（独立于时间筛选弹窗） */
+        .date-picker-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(2px); z-index: 400; display: none; align-items: flex-end; justify-content: center; }
+        .date-picker-overlay.active { display: flex; }
+        .date-picker-sheet { background: #ffffff; border-radius: 20px 20px 0 0; max-width: 420px; width: 100%; padding: 20px 18px 28px; box-shadow: 0 -8px 40px rgba(0,0,0,0.12); max-height: 75vh; display: flex; flex-direction: column; }
+        .date-picker-sheet .picker-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #f0f4fa; }
+        .date-picker-sheet .picker-header .picker-title { font-size: 17px; font-weight: 600; color: #1f2a3a; }
+        .date-picker-sheet .picker-header .picker-close { background: none; border: none; font-size: 24px; color: #bcc8d8; cursor: pointer; padding: 0 4px; line-height: 1; }
+        .date-picker-sheet .picker-body { flex: 1; overflow-y: auto; padding: 12px 0 8px; }
+        .date-picker-sheet .picker-footer { display: flex; gap: 10px; padding-top: 14px; border-top: 1px solid #f0f4fa; }
+        .date-picker-sheet .picker-footer button { flex: 1; padding: 12px 0; border: none; border-radius: 14px; font-size: 15px; font-weight: 500; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+        .date-picker-sheet .picker-footer .btn-reset { background: #f0f4fa; color: #4a5a72; }
+        .date-picker-sheet .picker-footer .btn-apply { background: #4a6cf7; color: #fff; box-shadow: 0 4px 12px rgba(74,108,247,0.2); }
+        .date-picker-sheet .picker-footer .btn-apply:active { transform: scale(0.96); opacity: 0.85; }
+
+        /* ===== 我的页面 ===== */
+        .page-profile .header { background: #f0e8ff; }
+        .profile-card { display: flex; align-items: center; gap: 14px; padding: 8px 0 12px; border-bottom: 1px solid #f0f4fa; }
+        .profile-card .avatar { width: 56px; height: 56px; border-radius: 50%; background: #eef3ff; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #4a6cf7; flex-shrink: 0; }
+        .profile-card .pc-info { flex: 1; }
+        .profile-card .pc-info .pc-name { font-size: 17px; font-weight: 600; }
+        .profile-card .pc-info .pc-sub { font-size: 13px; color: #8a9bb0; margin-top: 2px; }
+        .profile-card .pc-info .pc-status { font-size: 12px; color: #07c160; margin-top: 2px; }
+        .settings-list { margin-top: 4px; }
+        .settings-list .setting-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f4fa; }
+        .settings-list .setting-item:last-child { border-bottom: none; }
+        .settings-list .setting-item .si-left { display: flex; align-items: center; gap: 10px; font-size: 15px; color: #1f2a3a; }
+        .settings-list .setting-item .si-left .icon { font-size: 18px; width: 28px; text-align: center; }
+        .settings-list .setting-item .si-right { color: #bcc8d8; font-size: 14px; }
+        .settings-list .setting-item .si-right .arrow { margin-left: 4px; }
+        .settings-list .setting-item .switch { transform: scale(1.1); }
+        .logout-btn { width: 100%; padding: 12px 0; margin-top: 12px; border: 1px solid #e53935; border-radius: 12px; background: #fff; color: #e53935; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+        .logout-btn:active { background: #ffeeed; }
+
+        .text-center { text-align: center; }
+        .hidden { display: none !important; }
+
+        
+
+        @media (max-width: 400px) {
+            .amount-display .amount-input { font-size: 36px; width: 160px; }
+            .today-stats .ts-item .ts-value { font-size: 17px; }
+            .sticky-filter-card { padding: 6px 12px 10px 12px; }
+            .bill-filter-bar { gap: 6px; }
+            .bill-filter-bar .filter-left, .bill-filter-bar .filter-right { flex: 0.6; }
+            .bill-filter-bar .report-entry { flex: 0.35; }
+            .bill-filter-bar .filter-left .time-trigger, .bill-filter-bar .filter-right .filter-trigger { font-size: 12px; height: 32px; padding: 4px 8px; }
+            .bill-filter-bar .report-entry .report-link { font-size: 12px; }
+            .bill-summary .bs-item .bs-value { font-size: 16px; }
+            .report-stats .rs-item .rs-value { font-size: 18px; }
+            .sheet { padding: 16px 14px 20px; }
+            .sheet .sheet-footer button { font-size: 14px; padding: 10px 0; }
+            .trend-wrapper .trend-inner { height: 100px; }
+            .trend-wrapper .trend-bar-wrap { flex: 0 0 24px; }
+            .trend-wrapper .trend-bar-wrap .bar { width: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container" id="app">
+
+        <!-- ===== 首页（收银） ===== -->
+        <div class="page page-home" id="pageHome">
+            <div class="header">
+                <div class="left"></div>
+                <div class="center-title">收银</div>
+                <div class="right"></div>
+            </div>
+
+            <div class="card">
+                <div class="today-stats" id="todayStats">
+                    <div class="ts-item"><div class="ts-label">今日收款</div><div class="ts-value blue" id="todayTotal">¥0.00</div></div>
+                    <div class="ts-item"><div class="ts-label">今日笔数</div><div class="ts-value dark" id="todayCount">0</div></div>
+                </div>
+                <div class="amount-display">
+                    <span class="currency">¥</span>
+                    <input class="amount-input" id="amountInput" type="text" inputmode="decimal" placeholder="0.00" value="0.00" />
+                </div>
+                <input type="text" id="noteInput" placeholder="输入备注（选填，限20字）" maxlength="20" />
+                <button class="generate-btn" id="generateQrBtn">生成收款码（5分钟）</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">支付成功订单 <span class="badge" id="successOrderBadge">0</span></div>
+                <div id="successOrderList"></div>
+                <button class="view-all-btn" id="viewAllBillBtn">查看全部账单 →</button>
+            </div>
+        </div>
+
+        <!-- ===== 账单页 ===== -->
+        <div class="page page-bill" id="pageBill">
+            <div class="header">
+                <div class="left"></div>
+                <div class="center-title">账单</div>
+                <div class="right"></div>
+            </div>
+
+            <div class="sticky-filter-card" id="stickyFilterCard">
+                <div class="bill-filter-bar" id="filterBar">
+                    <div class="filter-left">
+                        <button class="time-trigger" id="timeTrigger">
+                            <span id="timeDisplayLabel">2026年7月</span>
+                            <span class="arrow">▾</span>
+                        </button>
+                    </div>
+                    <div class="filter-right">
+                        <div class="filter-trigger" id="filterTrigger">
+                            <span id="filterLabel">综合筛选</span>
+                            <span class="arrow">▾</span>
+                            <span class="badge-dot hidden" id="filterDot"></span>
+                        </div>
+                    </div>
+                    <div class="report-entry">
+                        <button class="report-link" id="reportBtn">报表 <span class="arrow">›</span></button>
+                    </div>
+                </div>
+
+                <!-- 账单页统计卡片 -->
+                <div class="bill-summary" id="billSummary">
+                    <div class="bs-item">
+                        <div class="bs-label">收款金额</div>
+                        <div class="bs-value blue" id="billTotalIncome">¥0.00</div>
+                    </div>
+                    <div class="bs-item">
+                        <div class="bs-label">收款笔数</div>
+                        <div class="bs-value dark" id="billIncomeCnt">0</div>
+                    </div>
+                    <div class="bs-item">
+                        <div class="bs-label">退款金额</div>
+                        <div class="bs-value red" id="billTotalRefund">¥0.00</div>
+                    </div>
+                    <div class="bs-item">
+                        <div class="bs-label">退款笔数</div>
+                        <div class="bs-value dark" id="billRefundCnt">0</div>
+                    </div>
+                </div>
+                <div class="bill-note">* 仅统计支付成功、已全额退款、已部分退款订单 | 未付款/退款中/已关闭订单不计入汇总</div>
+            </div>
+
+            <div class="card" style="padding-top:12px;border-radius:0 0 16px 16px;">
+                <div class="order-list-container">
+                    <div id="allOrderList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 统计报表页 ===== -->
+        <div class="page page-report" id="pageReport">
+            <div class="header">
+                <button class="back-btn" id="reportBackBtn" style="font-size:18px;color:#4a6cf7;background:none;border:none;font-family:inherit;padding:4px 8px;">‹</button>
+                <div class="center-title">收款报表</div>
+                <div class="right"></div>
+            </div>
+            <div id="reportTimeRange" style="font-size:12px;color:#8a9bb0;text-align:center;padding:8px 0;"></div>
+
+            <!-- 月份选择按钮 -->
+            <div class="report-filter">
+                <button class="month-select-btn" id="monthSelectBtn">
+                    <span id="monthDisplayLabel">2026年7月</span>
+                    <span class="arrow">▾</span>
+                </button>
+            </div>
+
+            <!-- 四项核心统计（报表页） -->
+            <div class="report-stats" id="reportStats">
+                <div class="rs-item"><div class="rs-label">收款金额</div><div class="rs-value blue" id="statIncome">¥0.00</div></div>
+                <div class="rs-item"><div class="rs-label">收款笔数</div><div class="rs-value dark" id="statIncomeCnt">0</div></div>
+                <div class="rs-item"><div class="rs-label">退款金额</div><div class="rs-value red" id="statRefund">¥0.00</div></div>
+                <div class="rs-item"><div class="rs-label">退款笔数</div><div class="rs-value dark" id="statRefundCnt">0</div></div>
+            </div>
+
+            <!-- 支付渠道分布 -->
+            <div class="card">
+                <div class="card-title">支付渠道分布</div>
+                <div id="channelDistribution" class="channel-grid"></div>
+            </div>
+
+            <!-- 数据明细 -->
+            <div class="card">
+                <div class="card-title">数据明细</div>
+                <div style="overflow-x:auto;">
+                    <table class="detail-table" id="detailTable">
+                        <thead><tr><th>日期</th><th>收款笔数</th><th>收款金额</th></tr></thead>
+                        <tbody id="detailBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 我的页面 ===== -->
+        <div class="page page-profile" id="pageProfile">
+            <div class="header">
+                <div><div class="title">我的</div><div class="sub">账户与设置</div></div>
+                <div class="right"></div>
+            </div>
+            <div class="card">
+                <div class="profile-card">
+                    <div class="avatar">🏢</div>
+                    <div class="pc-info">
+                        <div class="pc-name">杭州西湖店</div>
+                        <div class="pc-sub">商户编号：M000002</div>
+                        <div class="pc-sub">登录账号：admin001</div>
+                        <div class="pc-status">● 正常</div>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="settings-list">
+                    <div class="setting-item"><div class="si-left"><span class="icon">🔊</span>收款语音播报</div><div class="si-right"><input type="checkbox" checked class="switch" id="settingVoice"></div></div>
+                    <div class="setting-item" style="border-bottom:none;"><div class="si-left"><span class="icon">ℹ️</span>关于我们</div><div class="si-right"><span class="arrow">›</span></div></div>
+                    <button class="logout-btn" id="logoutBtn">退出登录</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 底部导航 ===== -->
+        <div class="bottom-nav" id="bottomNav">
+            <button class="nav-item active" data-page="pageHome">
+                <span class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+                <span>收银</span>
+            </button>
+            <button class="nav-item" data-page="pageBill">
+                <span class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><line x1="16" y1="10" x2="8" y2="10"/><line x1="16" y1="14" x2="8" y2="14"/><line x1="10" y1="18" x2="8" y2="18"/></svg></span>
+                <span>账单</span>
+            </button>
+            <button class="nav-item" data-page="pageProfile">
+                <span class="nav-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                <span>我的</span>
+            </button>
+        </div>
+
+        <!-- ===== 订单详情弹窗 ===== -->
+        <div class="modal-overlay" id="orderModal">
+            <div class="modal-box">
+                <div class="modal-header"><span class="modal-title">订单详情</span><button class="modal-close" id="modalCloseBtn">✕</button></div>
+                <div class="modal-body" id="modalBody"></div>
+            </div>
+        </div>
+
+        <!-- ===== 收款码弹窗 ===== -->
+        <div class="modal-overlay qr-modal" id="qrCodeModal">
+            <div class="modal-box">
+                <div class="modal-header"><span class="modal-title">聚合收款码</span><button class="modal-close" id="qrCodeModalClose">✕</button></div>
+                <div class="modal-body">
+                    <div class="qr-display">
+                        <img id="qrCodeModalImg" src="" alt="收款码" />
+                        <div class="qr-amount">¥<span id="qrCodeModalAmount">0.00</span></div>
+                        <div class="qr-note" id="qrCodeModalNote">—</div>
+                        <div class="qr-expire" id="qrCodeModalExpire">剩余 10:00</div>
+                        <div class="qr-hint">微信 / 支付宝 / 丰收互联 / 云闪付</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="modal-btn btn-secondary" id="qrCodeModalConfirm">关闭弹窗</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 时间筛选弹窗（账单页） ===== -->
+        <div class="sheet-overlay" id="timeSheet">
+            <div class="sheet">
+                <div class="sheet-header"><span class="sheet-title">时间筛选</span><button class="sheet-close" id="timeSheetClose">&times;</button></div>
+                <div class="sheet-body">
+                    <div class="tp-tabs" id="timeTabs">
+                        <div class="tp-tab active" data-tab="month">按月份</div>
+                        <div class="tp-tab" data-tab="custom">自定义</div>
+                    </div>
+                    <!-- 按月份：滚轮选择年月 -->
+                    <div id="timeMonthPanel">
+                        <div class="picker-container">
+                            <div class="picker-indicator"></div>
+                            <div class="picker-col" id="monthYearCol"></div>
+                            <div class="picker-col" id="monthMonthCol"></div>
+                        </div>
+                    </div>
+                    <!-- 自定义：点击日期弹出滚轮 -->
+                    <div id="timeCustomPanel" class="hidden">
+                        <div class="custom-date-range">
+                            <div class="custom-date-row">
+                                <span class="label">起始</span>
+                                <span class="date-display" id="startDateDisplay"></span>
+                            </div>
+                            <div class="custom-date-row">
+                                <span class="label">结束</span>
+                                <span class="date-display" id="endDateDisplay"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="sheet-footer">
+                    <button class="btn-reset" id="timeResetBtn">重置</button>
+                    <button class="btn-apply" id="timeApplyBtn">确定</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 综合筛选弹窗 ===== -->
+        <div class="sheet-overlay" id="filterSheet">
+            <div class="sheet">
+                <div class="sheet-header"><span class="sheet-title">筛选</span><button class="sheet-close" id="fsClose">&times;</button></div>
+                <div class="sheet-body">
+                    <div class="sheet-group"><label>订单状态</label>
+                        <select id="fsStatus">
+                            <option value="all">全部</option>
+                            <option value="pending">未付款</option>
+                            <option value="success">支付成功</option>
+                            <option value="refunding">退款中</option>
+                            <option value="partial_refunded">已部分退款</option>
+                            <option value="refunded">已全额退款</option>
+                            <option value="closed">已关闭订单</option>
+                        </select>
+                    </div>
+                    <div class="sheet-group"><label>支付渠道</label>
+                        <select id="fsChannel">
+                            <option value="all">全部渠道</option>
+                            <option value="wechat">微信</option>
+                            <option value="alipay">支付宝</option>
+                            <option value="ysf">云闪付</option>
+                            <option value="fsnl">丰收互联</option>
+                        </select>
+                    </div>
+                    <div class="sheet-group"><label>搜索</label><input type="text" id="fsSearch" placeholder="订单号" /></div>
+                    <div class="sheet-group" style="margin-bottom:0;">
+                        <label>金额区间</label>
+                        <div class="amount-row">
+                            <input type="number" id="fsMin" placeholder="最低" min="0" step="0.01" />
+                            <input type="number" id="fsMax" placeholder="最高" min="0" step="0.01" />
+                        </div>
+                    </div>
+                </div>
+                <div class="sheet-footer">
+                    <button class="btn-reset" id="fsReset">重置</button>
+                    <button class="btn-apply" id="fsApply">确定</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 月份选择滚轮弹窗（报表页） ===== -->
+        <div class="sheet-overlay" id="monthPickerSheet">
+            <div class="sheet">
+                <div class="sheet-header">
+                    <span class="sheet-title">选择月份</span>
+                    <button class="sheet-close" id="monthPickerClose">&times;</button>
+                </div>
+                <div class="sheet-body">
+                    <div class="picker-container">
+                        <div class="picker-indicator"></div>
+                        <div class="picker-col" id="pickerYearCol"></div>
+                        <div class="picker-col" id="pickerMonthCol"></div>
+                    </div>
+                </div>
+                <div class="sheet-footer">
+                    <button class="btn-reset" id="monthPickerReset">重置</button>
+                    <button class="btn-apply" id="monthPickerApply">确定</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== 日期滚轮选择器（自定义时间） ===== -->
+        <div class="date-picker-overlay" id="datePickerSheet">
+            <div class="date-picker-sheet">
+                <div class="picker-header">
+                    <span class="picker-title" id="datePickerTitle">选择日期</span>
+                    <button class="picker-close" id="datePickerClose">&times;</button>
+                </div>
+                <div class="picker-body">
+                    <div class="picker-container" style="height:200px;">
+                        <div class="picker-indicator"></div>
+                        <div class="picker-col" id="dateYearCol"></div>
+                        <div class="picker-col" id="dateMonthCol"></div>
+                        <div class="picker-col" id="dateDayCol"></div>
+                    </div>
+                </div>
+                <div class="picker-footer">
+                    <button class="btn-reset" id="datePickerReset">重置</button>
+                    <button class="btn-apply" id="datePickerApply">确定</button>
+                </div>
+            </div>
+        </div>
+
+        
+
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ============================================================
+            //  状态常量 - 渠道颜色
+            // ============================================================
+            const STATUS = { PENDING: 'pending', PAYING: 'paying', SUCCESS: 'success', CLOSED: 'closed', REFUNDED: 'refunded', REFUNDING: 'refunding', PARTIAL_REFUNDED: 'partial_refunded' };
+            const STATUS_LABEL = { pending: '未付款', paying: '支付中', success: '支付成功', closed: '已关闭订单', refunded: '已全额退款', refunding: '退款中', partial_refunded: '已部分退款' };
+            const STATUS_CLASS = { pending: 'pending', paying: 'paying', success: 'success', closed: 'closed', refunded: 'refunded', refunding: 'refunding', partial_refunded: 'partial_refunded' };
+            const CHANNEL_MAP = { wechat: '微信', alipay: '支付宝', fsnl: '丰收互联', ysf: '银联' };
+            const CHANNEL_COLORS = {
+                wechat: '#07C160',
+                alipay: '#1677FF',
+                fsnl: '#0F9944',
+                ysf: '#E6212A'
+            };
+            const CHANNEL_LIST = ['wechat', 'alipay', 'ysf', 'fsnl'];
+
+            // ============================================================
+            //  数据层
+            // ============================================================
+            const STORAGE_KEY = 'merchantOrders';
+            let allOrders = [];
+            let nextId = 1;
+            const MERCHANT_NAME = '杭州西湖店';
+            let userRole = 'store';
+
+            function fixInvalidOrders(orders) {
+                const now = new Date();
+                let changed = false;
+                orders.forEach(o => {
+                    const createTime = new Date(o.createTime);
+                    const ageMinutes = (now - createTime) / (1000 * 60);
+                    if (o.status === 'pending' && ageMinutes > 5) {
+                        o.status = 'closed';
+                        if (!o.closeTime) o.closeTime = new Date(createTime.getTime() + 5 * 60000).toISOString();
+                        changed = true;
+                    }
+                    if (o.status === 'paying' && ageMinutes > 60) {
+                        o.status = 'closed';
+                        if (!o.closeTime) o.closeTime = new Date(createTime.getTime() + 60 * 60000).toISOString();
+                        changed = true;
+                    }
+                });
+                return changed;
+            }
+
+            function createOrder(id, amount, channel, status, merchantName, createTime, note, refunds) {
+                let payTime = null, closeTime = null, refundTime = null, refundAmount = 0, refundId = null, expireTime = null, transactionId = null;
+                if (status === 'success' || status === 'refunded' || status === 'refunding' || status === 'partial_refunded') {
+                    payTime = new Date(createTime.getTime() + 60000 + Math.random() * 120000).toISOString();
+                    transactionId = 'TXN' + String(id).padStart(6, '0');
+                    if (status === 'refunding') {
+                        refundTime = new Date(createTime.getTime() + 180000 + Math.random() * 60000).toISOString();
+                        refundAmount = Math.round((amount * (0.2 + Math.random() * 0.6)) * 100) / 100;
+                        refundId = 'REF' + String(id).padStart(6, '0');
+                    }
+                    if (status === 'refunded') {
+                        refundTime = new Date(createTime.getTime() + 300000 + Math.random() * 60000).toISOString();
+                        refundAmount = Math.round((amount * (0.2 + Math.random() * 0.6)) * 100) / 100;
+                        refundId = 'REF' + String(id).padStart(6, '0');
+                    }
+                    if (status === 'partial_refunded') {
+                        refundTime = new Date(createTime.getTime() + 300000 + Math.random() * 60000).toISOString();
+                        refundAmount = Math.round((amount * (0.4 + Math.random() * 0.3)) * 100) / 100;
+                        refundId = 'REF' + String(id).padStart(6, '0');
+                    }
+                }
+                if (status === 'closed') {
+                    closeTime = new Date(createTime.getTime() + 5 * 60000 + Math.random() * 300000).toISOString();
+                }
+                if (status === 'pending' || status === 'paying') {
+                    expireTime = new Date(createTime.getTime() + 5 * 60000).toISOString();
+                }
+                return {
+                    id: 'ORD' + String(id).padStart(6, '0'),
+                    amount: Math.round(amount * 100) / 100,
+                    channel: channel,
+                    note: note || '',
+                    status: status,
+                    merchantName: merchantName,
+                    createTime: createTime.toISOString(),
+                    payTime: payTime,
+                    closeTime: closeTime,
+                    refundTime: refundTime,
+                    refundAmount: refundAmount,
+                    refundId: refundId,
+                    expireTime: expireTime,
+                    transactionId: transactionId,
+                    refunds: refunds || []
+                };
+            }
+
+            function generateHistoricalData() {
+                const now = new Date();
+                const notes = ['咖啡拿铁', '美式咖啡', '鲜榨果汁', '凯撒沙拉', '火腿三明治', '提拉米苏', '珍珠奶茶', '抹茶拿铁', '牛角包', '帕尼尼'];
+                let id = 1;
+                const orders = [];
+                const statusPool = ['success', 'success', 'success', 'pending', 'success', 'refunded', 'closed', 'paying', 'refunding', 'partial_refunded'];
+                for (let dayOffset = 0; dayOffset < 30; dayOffset++) {
+                    const day = new Date(now);
+                    day.setDate(day.getDate() - dayOffset);
+                    const dayCount = 4 + Math.floor(Math.random() * 7);
+                    for (let i = 0; i < dayCount; i++) {
+                        const hour = 8 + Math.floor(Math.random() * 12);
+                        const minute = Math.floor(Math.random() * 60);
+                        const d = new Date(day);
+                        d.setHours(hour, minute, 0);
+                        const ageDays = (now - d) / (1000 * 60 * 60 * 24);
+                        let allowedStatuses = ['success', 'closed', 'refunded', 'refunding', 'partial_refunded'];
+                        if (ageDays < 1) allowedStatuses = ['pending', 'paying', 'success', 'closed', 'refunded', 'refunding', 'partial_refunded'];
+                        else if (ageDays < 3) allowedStatuses = ['pending', 'paying', 'success', 'closed', 'refunded', 'refunding', 'partial_refunded'];
+                        const status = allowedStatuses[Math.floor(Math.random() * allowedStatuses.length)];
+                        const amount = 5 + Math.random() * 95;
+                        const channel = (status === 'pending' || status === 'paying' || status === 'closed') ? null : CHANNEL_LIST[Math.floor(Math.random() * CHANNEL_LIST.length)];
+                        const note = notes[Math.floor(Math.random() * notes.length)] + (i % 2 === 0 ? '' : '（会员）');
+                        let refunds = [];
+                        if (status === 'refunded' || status === 'partial_refunded') {
+                            const refundCount = status === 'refunded' ? 1 + Math.floor(Math.random() * 2) : 1;
+                            let totalRefunded = 0;
+                            for (let r = 0; r < refundCount; r++) {
+                                const rAmount = Math.round((amount * (0.2 + Math.random() * 0.3)) * 100) / 100;
+                                totalRefunded += rAmount;
+                                if (totalRefunded > amount) break;
+                                refunds.push({ refundId: 'REF' + String(id + r).padStart(6, '0'), amount: rAmount, time: new Date(d.getTime() + 180000 + r * 60000 + Math.random() * 60000).toISOString(), status: 'success' });
+                            }
+                            if (refunds.length > 0 && status === 'partial_refunded') refunds = [refunds[0]];
+                        }
+                        const order = createOrder(id++, amount, channel, status, MERCHANT_NAME, d, note, refunds);
+                        if (refunds.length > 0) {
+                            order.refundAmount = refunds.reduce((s, r) => s + r.amount, 0);
+                            order.refundId = refunds[refunds.length - 1].refundId;
+                        }
+                        orders.push(order);
+                    }
+                }
+                return orders;
+            }
+
+            function getCurrentTimeDemoOrders() {
+                const now = new Date();
+                const orders = [];
+                let id = 1;
+                const d1 = new Date(now); d1.setSeconds(0, 0);
+                orders.push(createOrder(id++, 15.0, null, 'pending', MERCHANT_NAME, d1, '当前未付款'));
+                const d2 = new Date(now); d2.setSeconds(0, 0); d2.setMinutes(d2.getMinutes() - 1);
+                orders.push(createOrder(id++, 25.0, 'wechat', 'refunding', MERCHANT_NAME, d2, '当前退款中'));
+                const d3 = new Date(now); d3.setSeconds(0, 0); d3.setMinutes(d3.getMinutes() - 5);
+                const refundsDemo = [{ refundId: 'REF' + String(id + 100).padStart(6, '0'), amount: 10.0, time: new Date(d3.getTime() + 180000).toISOString(), status: 'success' }];
+                const order3 = createOrder(id++, 30.0, 'alipay', 'partial_refunded', MERCHANT_NAME, d3, '部分退款演示', refundsDemo);
+                order3.refundAmount = 10.0;
+                order3.refundId = refundsDemo[0].refundId;
+                orders.push(order3);
+                return orders;
+            }
+
+            function getTodayDemoOrders() {
+                const today = new Date();
+                const baseOrders = [
+                    { hour: 9, min: 15, amount: 28.5, status: 'success', note: '早餐套餐' },
+                    { hour: 9, min: 45, amount: 12.0, status: 'pending', note: '拿铁咖啡' },
+                    { hour: 10, min: 30, amount: 15.0, status: 'pending', note: '美式咖啡' },
+                    { hour: 11, min: 0, amount: 35.0, status: 'paying', note: '商务套餐' },
+                    { hour: 11, min: 45, amount: 42.0, status: 'paying', note: '午餐预定' },
+                    { hour: 13, min: 10, amount: 36.0, status: 'success', note: '下午茶' },
+                    { hour: 14, min: 55, amount: 12.5, status: 'refunded', note: '退款订单', refunds: [{ refundId: 'REF000001', amount: 5.0, time: new Date(today).setHours(14,58,0), status: 'success' }, { refundId: 'REF000002', amount: 7.5, time: new Date(today).setHours(15,5,0), status: 'success' }] },
+                    { hour: 15, min: 30, amount: 50.0, status: 'partial_refunded', note: '部分退款订单', refunds: [{ refundId: 'REF000003', amount: 20.0, time: new Date(today).setHours(15,35,0), status: 'success' }] },
+                    { hour: 16, min: 20, amount: 58.0, status: 'success', note: '蛋糕礼盒' },
+                    { hour: 17, min: 40, amount: 23.0, status: 'closed', note: '取消订单' },
+                    { hour: 18, min: 30, amount: 66.0, status: 'refunding', note: '退款中订单' },
+                    { hour: 19, min: 5, amount: 85.0, status: 'success', note: '家庭套餐' },
+                    { hour: 20, min: 15, amount: 30.0, status: 'pending', note: '晚间咖啡' }
+                ];
+                let id = 1;
+                const orders = [];
+                baseOrders.forEach((item) => {
+                    const d = new Date(today);
+                    d.setHours(item.hour, item.min, 0);
+                    const channel = (item.status === 'pending' || item.status === 'paying' || item.status === 'closed') ? null : CHANNEL_LIST[Math.floor(Math.random() * CHANNEL_LIST.length)];
+                    let refunds = item.refunds || [];
+                    if ((item.status === 'refunded' || item.status === 'partial_refunded') && refunds.length === 0) {
+                        refunds = [{ refundId: 'REF' + String(id + 100).padStart(6, '0'), amount: Math.round(item.amount * 0.4 * 100) / 100, time: new Date(d.getTime() + 180000).toISOString(), status: 'success' }];
+                    }
+                    const order = createOrder(id++, item.amount, channel, item.status, MERCHANT_NAME, d, item.note, refunds);
+                    if (refunds.length > 0) {
+                        order.refundAmount = refunds.reduce((s, r) => s + r.amount, 0);
+                        order.refundId = refunds[refunds.length - 1].refundId;
+                    }
+                    orders.push(order);
+                });
+                return orders;
+            }
+
+            function initMockData() {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                let orders = [];
+                let shouldSave = false;
+                if (saved) {
+                    try {
+                        orders = JSON.parse(saved);
+                        fixInvalidOrders(orders);
+                        const today = new Date().toISOString().slice(0, 10);
+                        const todayOrders = orders.filter(o => o.createTime.slice(0, 10) === today);
+                        const hasPending = todayOrders.some(o => o.status === 'pending');
+                        const hasRefunding = todayOrders.some(o => o.status === 'refunding');
+                        const hasPartial = todayOrders.some(o => o.status === 'partial_refunded');
+                        const fiveMinAgo = new Date(Date.now() - 5 * 60000);
+                        const hasRecentPending = orders.some(o => o.status === 'pending' && new Date(o.createTime) >= fiveMinAgo);
+                        const hasRecentRefunding = orders.some(o => o.status === 'refunding' && new Date(o.createTime) >= fiveMinAgo);
+                        const hasRecentPartial = orders.some(o => o.status === 'partial_refunded' && new Date(o.createTime) >= fiveMinAgo);
+                        if (!hasRecentPending || !hasRecentRefunding || !hasRecentPartial) {
+                            const demo = getCurrentTimeDemoOrders();
+                            const maxId = orders.reduce((max, o) => { const num = parseInt(o.id.replace('ORD','')); return num > max ? num : max; }, 0);
+                            demo.forEach(o => {
+                                const newId = maxId + parseInt(o.id.replace('ORD',''));
+                                o.id = 'ORD' + String(newId).padStart(6, '0');
+                                if (o.transactionId) o.transactionId = 'TXN' + String(newId).padStart(6, 0);
+                                if (o.refundId) o.refundId = 'REF' + String(newId).padStart(6, 0);
+                                if (o.refunds) o.refunds.forEach(r => r.refundId = 'REF' + String(newId + Math.random() * 100).padStart(6, '0'));
+                                orders.push(o);
+                            });
+                            shouldSave = true;
+                        }
+                        if (!hasPending || !hasRefunding || !hasPartial) {
+                            const demoToday = getTodayDemoOrders();
+                            const existingIds = new Set(orders.map(o => o.id));
+                            demoToday.forEach(o => { if (!existingIds.has(o.id)) { orders.push(o); existingIds.add(o.id); } });
+                            shouldSave = true;
+                        }
+                    } catch (e) {
+                        shouldSave = true;
+                        orders = generateHistoricalData();
+                        orders = orders.concat(getTodayDemoOrders());
+                        orders = orders.concat(getCurrentTimeDemoOrders());
+                    }
+                } else {
+                    orders = generateHistoricalData();
+                    orders = orders.concat(getTodayDemoOrders());
+                    orders = orders.concat(getCurrentTimeDemoOrders());
+                    shouldSave = true;
+                }
+                orders.sort((a, b) => new Date(b.createTime) - new Date(a.createTime));
+                if (shouldSave) localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+                allOrders = orders;
+            }
+            initMockData();
+
+            function saveOrders() { localStorage.setItem(STORAGE_KEY, JSON.stringify(allOrders)); }
+            function getOrderById(id) { return allOrders.find(o => o.id === id); }
+            function formatAmount(val) { return Number(val).toFixed(2); }
+
+            // ============================================================
+            //  Toast
+            // ============================================================
+            let toastTimer = null;
+            function showToast(msg) {
+                const el = document.createElement('div');
+                el.style.cssText = 'position:fixed;top:20%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.72);color:#fff;padding:12px 24px;border-radius:12px;font-size:15px;z-index:999;backdrop-filter:blur(8px);max-width:80%;text-align:center;opacity:0;transition:opacity 0.3s;';
+                el.textContent = msg;
+                document.body.appendChild(el);
+                requestAnimationFrame(() => el.style.opacity = '1');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2000);
+            }
+
+            // ============================================================
+            //  今日统计（首页）
+            // ============================================================
+            function updateTodayStats() {
+                const today = new Date().toISOString().slice(0, 10);
+                const todaySuccess = allOrders.filter(o => o.createTime.slice(0, 10) === today && o.status === 'success');
+                const total = todaySuccess.reduce((sum, o) => sum + o.amount, 0);
+                document.getElementById('todayTotal').textContent = '¥' + formatAmount(total);
+                document.getElementById('todayCount').textContent = todaySuccess.length;
+            }
+
+            // ============================================================
+            //  账单页筛选 + 统计卡片
+            // ============================================================
+            let timeMode = 'month';
+            let currentYear = new Date().getFullYear();
+            let currentMonth = new Date().getMonth() + 1;
+            let customStart = '', customEnd = '';
+            let filterStatus = 'all', filterChannel = 'all', filterSearch = '', filterMin = '', filterMax = '';
+
+            const timeTrigger = document.getElementById('timeTrigger');
+            const timeDisplayLabel = document.getElementById('timeDisplayLabel');
+            const timeSheet = document.getElementById('timeSheet');
+            const timeSheetClose = document.getElementById('timeSheetClose');
+            const timeResetBtn = document.getElementById('timeResetBtn');
+            const timeApplyBtn = document.getElementById('timeApplyBtn');
+            const timeTabs = document.getElementById('timeTabs');
+            const timeMonthPanel = document.getElementById('timeMonthPanel');
+            const timeCustomPanel = document.getElementById('timeCustomPanel');
+            const startDateDisplay = document.getElementById('startDateDisplay');
+            const endDateDisplay = document.getElementById('endDateDisplay');
+
+            // 月份滚轮相关
+            const monthYearCol = document.getElementById('monthYearCol');
+            const monthMonthCol = document.getElementById('monthMonthCol');
+            let tempYear = currentYear, tempMonth = currentMonth;
+
+            const allOrderList = document.getElementById('allOrderList');
+
+            // 账单页统计卡片元素
+            const billTotalIncome = document.getElementById('billTotalIncome');
+            const billIncomeCnt = document.getElementById('billIncomeCnt');
+            const billTotalRefund = document.getElementById('billTotalRefund');
+            const billRefundCnt = document.getElementById('billRefundCnt');
+
+            const filterSheet = document.getElementById('filterSheet');
+            const fsClose = document.getElementById('fsClose');
+            const fsReset = document.getElementById('fsReset');
+            const fsApply = document.getElementById('fsApply');
+            const fsStatus = document.getElementById('fsStatus');
+            const fsChannel = document.getElementById('fsChannel');
+            const fsSearch = document.getElementById('fsSearch');
+            const fsMin = document.getElementById('fsMin');
+            const fsMax = document.getElementById('fsMax');
+            const filterTrigger = document.getElementById('filterTrigger');
+            const filterDot = document.getElementById('filterDot');
+
+            function getAvailableMonths() {
+                const map = {};
+                allOrders.forEach(o => { const d = o.createTime.slice(0, 7); if (!map[d]) map[d] = true; });
+                return Object.keys(map).sort((a, b) => b.localeCompare(a)).map(ym => {
+                    const parts = ym.split('-');
+                    return { year: parseInt(parts[0]), month: parseInt(parts[1]) };
+                });
+            }
+
+            // ---------- 月份滚轮 ----------
+            function populateMonthPicker() {
+                const available = getAvailableMonths();
+                const years = [...new Set(available.map(item => item.year))].sort((a, b) => b - a);
+                if (years.length === 0) {
+                    monthYearCol.innerHTML = '<div class="picker-item empty">暂无数据</div>';
+                    monthMonthCol.innerHTML = '';
+                    return;
+                }
+                let yearHtml = '';
+                years.forEach(y => {
+                    const active = (y === tempYear) ? 'active' : '';
+                    yearHtml += `<div class="picker-item ${active}" data-value="${y}">${y}年</div>`;
+                });
+                monthYearCol.innerHTML = yearHtml;
+                let months = [];
+                if (tempYear) {
+                    const filtered = available.filter(item => item.year === tempYear);
+                    months = filtered.map(item => item.month).sort((a, b) => b - a);
+                }
+                if (months.length === 0) months = [1,2,3,4,5,6,7,8,9,10,11,12];
+                let monthHtml = '';
+                months.forEach(m => {
+                    const active = (m === tempMonth) ? 'active' : '';
+                    monthHtml += `<div class="picker-item ${active}" data-value="${m}">${m}月</div>`;
+                });
+                monthMonthCol.innerHTML = monthHtml;
+                scrollToSelected(monthYearCol, tempYear);
+                scrollToSelected(monthMonthCol, tempMonth);
+            }
+
+            function scrollToSelected(container, value) {
+                const items = container.querySelectorAll('.picker-item');
+                for (const item of items) {
+                    if (parseInt(item.dataset.value) === value) {
+                        const containerRect = container.getBoundingClientRect();
+                        const itemRect = item.getBoundingClientRect();
+                        const offset = itemRect.top - containerRect.top - (containerRect.height / 2) + (itemRect.height / 2);
+                        container.scrollTop += offset;
+                        break;
+                    }
+                }
+            }
+
+            function syncMonthPicker() {
+                // 同步年份
+                const yearItems = monthYearCol.querySelectorAll('.picker-item');
+                let activeYear = tempYear;
+                let minDistYear = Infinity;
+                const yearRect = monthYearCol.getBoundingClientRect();
+                const centerY = yearRect.top + yearRect.height / 2;
+                for (const item of yearItems) {
+                    const rect = item.getBoundingClientRect();
+                    const dist = Math.abs(rect.top + rect.height / 2 - centerY);
+                    if (dist < minDistYear) {
+                        minDistYear = dist;
+                        activeYear = parseInt(item.dataset.value);
+                    }
+                }
+                if (!isNaN(activeYear)) {
+                    yearItems.forEach(el => el.classList.remove('active'));
+                    const activeItem = monthYearCol.querySelector(`.picker-item[data-value="${activeYear}"]`);
+                    if (activeItem) activeItem.classList.add('active');
+                    tempYear = activeYear;
+                    // 更新月份
+                    const available = getAvailableMonths();
+                    let months = available.filter(item => item.year === tempYear).map(item => item.month).sort((a, b) => b - a);
+                    if (months.length === 0) months = [1,2,3,4,5,6,7,8,9,10,11,12];
+                    if (!months.includes(tempMonth)) tempMonth = months[0];
+                    let monthHtml = '';
+                    months.forEach(m => {
+                        const active = (m === tempMonth) ? 'active' : '';
+                        monthHtml += `<div class="picker-item ${active}" data-value="${m}">${m}月</div>`;
+                    });
+                    monthMonthCol.innerHTML = monthHtml;
+                    scrollToSelected(monthMonthCol, tempMonth);
+                }
+                // 同步月份
+                const monthItems = monthMonthCol.querySelectorAll('.picker-item');
+                let activeMonth = tempMonth;
+                let minDistMonth = Infinity;
+                const monthRect = monthMonthCol.getBoundingClientRect();
+                const centerM = monthRect.top + monthRect.height / 2;
+                for (const item of monthItems) {
+                    const rect = item.getBoundingClientRect();
+                    const dist = Math.abs(rect.top + rect.height / 2 - centerM);
+                    if (dist < minDistMonth) {
+                        minDistMonth = dist;
+                        activeMonth = parseInt(item.dataset.value);
+                    }
+                }
+                if (!isNaN(activeMonth)) {
+                    monthItems.forEach(el => el.classList.remove('active'));
+                    const activeItem = monthMonthCol.querySelector(`.picker-item[data-value="${activeMonth}"]`);
+                    if (activeItem) activeItem.classList.add('active');
+                    tempMonth = activeMonth;
+                }
+            }
+
+            monthYearCol.addEventListener('scroll', syncMonthPicker);
+            monthMonthCol.addEventListener('scroll', syncMonthPicker);
+
+            // ---------- 自定义日期滚轮 ----------
+            let datePickerTarget = 'start'; // 'start' or 'end'
+            let dateTempYear = 2026, dateTempMonth = 7, dateTempDay = 1;
+            const datePickerSheet = document.getElementById('datePickerSheet');
+            const datePickerTitle = document.getElementById('datePickerTitle');
+            const datePickerClose = document.getElementById('datePickerClose');
+            const datePickerReset = document.getElementById('datePickerReset');
+            const datePickerApply = document.getElementById('datePickerApply');
+            const dateYearCol = document.getElementById('dateYearCol');
+            const dateMonthCol = document.getElementById('dateMonthCol');
+            const dateDayCol = document.getElementById('dateDayCol');
+
+            function populateDatePicker(year, month, day) {
+                const now = new Date();
+                const currentYear = now.getFullYear();
+                let yearHtml = '';
+                for (let y = currentYear - 2; y <= currentYear + 5; y++) {
+                    const active = (y === year) ? 'active' : '';
+                    yearHtml += `<div class="picker-item ${active}" data-value="${y}">${y}年</div>`;
+                }
+                dateYearCol.innerHTML = yearHtml;
+                // 月份 1-12
+                let monthHtml = '';
+                for (let m = 1; m <= 12; m++) {
+                    const active = (m === month) ? 'active' : '';
+                    monthHtml += `<div class="picker-item ${active}" data-value="${m}">${m}月</div>`;
+                }
+                dateMonthCol.innerHTML = monthHtml;
+                // 日 1-31（根据年月）
+                const daysInMonth = new Date(year, month, 0).getDate();
+                let dayHtml = '';
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const active = (d === day) ? 'active' : '';
+                    dayHtml += `<div class="picker-item ${active}" data-value="${d}">${d}日</div>`;
+                }
+                dateDayCol.innerHTML = dayHtml;
+                scrollToSelected(dateYearCol, year);
+                scrollToSelected(dateMonthCol, month);
+                scrollToSelected(dateDayCol, day);
+            }
+
+            function syncDatePicker() {
+                // 同步年份
+                const yearItems = dateYearCol.querySelectorAll('.picker-item');
+                let activeYear = dateTempYear;
+                let minDistYear = Infinity;
+                const yearRect = dateYearCol.getBoundingClientRect();
+                const centerY = yearRect.top + yearRect.height / 2;
+                for (const item of yearItems) {
+                    const rect = item.getBoundingClientRect();
+                    const dist = Math.abs(rect.top + rect.height / 2 - centerY);
+                    if (dist < minDistYear) {
+                        minDistYear = dist;
+                        activeYear = parseInt(item.dataset.value);
+                    }
+                }
+                if (!isNaN(activeYear)) {
+                    yearItems.forEach(el => el.classList.remove('active'));
+                    const activeItem = dateYearCol.querySelector(`.picker-item[data-value="${activeYear}"]`);
+                    if (activeItem) activeItem.classList.add('active');
+                    dateTempYear = activeYear;
+                    // 更新月份和日
+                    const daysInMonth = new Date(dateTempYear, dateTempMonth, 0).getDate();
+                    let dayHtml = '';
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const active = (d === dateTempDay) ? 'active' : '';
+                        dayHtml += `<div class="picker-item ${active}" data-value="${d}">${d}日</div>`;
+                    }
+                    dateDayCol.innerHTML = dayHtml;
+                    scrollToSelected(dateDayCol, dateTempDay);
+                }
+                // 同步月份
+                const monthItems = dateMonthCol.querySelectorAll('.picker-item');
+                let activeMonth = dateTempMonth;
+                let minDistMonth = Infinity;
+                const monthRect = dateMonthCol.getBoundingClientRect();
+                const centerM = monthRect.top + monthRect.height / 2;
+                for (const item of monthItems) {
+                    const rect = item.getBoundingClientRect();
+                    const dist = Math.abs(rect.top + rect.height / 2 - centerM);
+                    if (dist < minDistMonth) {
+                        minDistMonth = dist;
+                        activeMonth = parseInt(item.dataset.value);
+                    }
+                }
+                if (!isNaN(activeMonth)) {
+                    monthItems.forEach(el => el.classList.remove('active'));
+                    const activeItem = dateMonthCol.querySelector(`.picker-item[data-value="${activeMonth}"]`);
+                    if (activeItem) activeItem.classList.add('active');
+                    dateTempMonth = activeMonth;
+                    const daysInMonth = new Date(dateTempYear, dateTempMonth, 0).getDate();
+                    let dayHtml = '';
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const active = (d === dateTempDay) ? 'active' : '';
+                        dayHtml += `<div class="picker-item ${active}" data-value="${d}">${d}日</div>`;
+                    }
+                    dateDayCol.innerHTML = dayHtml;
+                    scrollToSelected(dateDayCol, dateTempDay);
+                }
+                // 同步日
+                const dayItems = dateDayCol.querySelectorAll('.picker-item');
+                let activeDay = dateTempDay;
+                let minDistDay = Infinity;
+                const dayRect = dateDayCol.getBoundingClientRect();
+                const centerD = dayRect.top + dayRect.height / 2;
+                for (const item of dayItems) {
+                    const rect = item.getBoundingClientRect();
+                    const dist = Math.abs(rect.top + rect.height / 2 - centerD);
+                    if (dist < minDistDay) {
+                        minDistDay = dist;
+                        activeDay = parseInt(item.dataset.value);
+                    }
+                }
+                if (!isNaN(activeDay)) {
+                    dayItems.forEach(el => el.classList.remove('active'));
+                    const activeItem = dateDayCol.querySelector(`.picker-item[data-value="${activeDay}"]`);
+                    if (activeItem) activeItem.classList.add('active');
+                    dateTempDay = activeDay;
+                }
+            }
+
+            dateYearCol.addEventListener('scroll', syncDatePicker);
+            dateMonthCol.addEventListener('scroll', syncDatePicker);
+            dateDayCol.addEventListener('scroll', syncDatePicker);
+
+            function openDatePicker(target) {
+                datePickerTarget = target;
+                let currentDate;
+                if (target === 'start') {
+                    currentDate = startDateDisplay.textContent.trim();
+                } else {
+                    currentDate = endDateDisplay.textContent.trim();
+                }
+                const parts = currentDate.split('-');
+                dateTempYear = parseInt(parts[0]);
+                dateTempMonth = parseInt(parts[1]);
+                dateTempDay = parseInt(parts[2]);
+                datePickerTitle.textContent = target === 'start' ? '选择开始日期' : '选择结束日期';
+                populateDatePicker(dateTempYear, dateTempMonth, dateTempDay);
+                datePickerSheet.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeDatePicker() {
+                datePickerSheet.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+
+            function applyDatePicker() {
+                const year = dateTempYear;
+                const month = String(dateTempMonth).padStart(2, '0');
+                const day = String(dateTempDay).padStart(2, '0');
+                const dateStr = year + '-' + month + '-' + day;
+                if (datePickerTarget === 'start') {
+                    startDateDisplay.textContent = dateStr;
+                } else {
+                    endDateDisplay.textContent = dateStr;
+                }
+                closeDatePicker();
+            }
+
+            datePickerClose.addEventListener('click', closeDatePicker);
+            datePickerReset.addEventListener('click', function() {
+                const now = new Date();
+                dateTempYear = now.getFullYear();
+                dateTempMonth = now.getMonth() + 1;
+                dateTempDay = now.getDate();
+                populateDatePicker(dateTempYear, dateTempMonth, dateTempDay);
+            });
+            datePickerApply.addEventListener('click', applyDatePicker);
+            datePickerSheet.addEventListener('click', function(e) { if (e.target === this) closeDatePicker(); });
+
+            // 点击日期显示触发滚轮
+            startDateDisplay.addEventListener('click', function() { openDatePicker('start'); });
+            endDateDisplay.addEventListener('click', function() { openDatePicker('end'); });
+
+            // ---------- 时间筛选逻辑 ----------
+            function updateTimeDisplay() {
+                if (timeMode === 'month') {
+                    timeDisplayLabel.textContent = currentYear + '年' + currentMonth + '月';
+                } else {
+                    timeDisplayLabel.textContent = customStart.slice(5) + ' ~ ' + customEnd.slice(5);
+                }
+            }
+
+            function getCurrentTimeRange() {
+                if (timeMode === 'month') {
+                    const start = currentYear + '-' + String(currentMonth).padStart(2, '0') + '-01';
+                    const lastDay = new Date(currentYear, currentMonth, 0).getDate();
+                    return { start, end: currentYear + '-' + String(currentMonth).padStart(2, '0') + '-' + String(lastDay).padStart(2, '0') };
+                }
+                return { start: customStart, end: customEnd };
+            }
+
+            function getFilteredOrders() {
+                const range = getCurrentTimeRange();
+                let result = allOrders.filter(o => {
+                    const d = o.createTime.slice(0, 10);
+                    return d >= range.start && d <= range.end;
+                });
+                if (userRole === 'group') {
+                    result = result.filter(o => o.status !== 'pending' && o.status !== 'refunding');
+                }
+                if (filterStatus !== 'all') result = result.filter(o => o.status === filterStatus);
+                if (filterChannel !== 'all') result = result.filter(o => o.channel === filterChannel);
+                if (filterSearch.trim()) {
+                    const kw = filterSearch.trim().toLowerCase();
+                    result = result.filter(o => o.id.toLowerCase().includes(kw));
+                }
+                const minVal = parseFloat(filterMin), maxVal = parseFloat(filterMax);
+                if (!isNaN(minVal) && minVal >= 0) result = result.filter(o => o.amount >= minVal);
+                if (!isNaN(maxVal) && maxVal >= 0) result = result.filter(o => o.amount <= maxVal);
+                result = result.filter(o => o.status !== 'paying');
+                result.sort((a, b) => new Date(b.createTime) - new Date(a.createTime));
+                return result;
+            }
+
+            function renderBillSummary() {
+                const orders = getFilteredOrders();
+                let totalIncome = 0, incomeCount = 0, totalRefund = 0, refundCount = 0;
+                orders.forEach(o => {
+                    if (o.status === 'success' || o.status === 'refunded' || o.status === 'partial_refunded') {
+                        totalIncome += o.amount;
+                        incomeCount++;
+                    }
+                    if (o.status === 'refunded' || o.status === 'partial_refunded') {
+                        totalRefund += o.refundAmount || 0;
+                        refundCount++;
+                    }
+                });
+                billTotalIncome.textContent = '¥' + formatAmount(totalIncome);
+                billIncomeCnt.textContent = incomeCount;
+                billTotalRefund.textContent = '¥' + formatAmount(totalRefund);
+                billRefundCnt.textContent = refundCount;
+            }
+
+            function renderOrderList() {
+                const orders = getFilteredOrders();
+                if (orders.length === 0) {
+                    allOrderList.innerHTML = '<div class="empty-state">暂无订单</div>';
+                    return;
+                }
+                let html = '';
+                orders.forEach(o => {
+                    let channelName = '-';
+                    if ((o.status === 'success' || o.status === 'refunded' || o.status === 'refunding' || o.status === 'partial_refunded' || o.status === 'pending') && o.channel) {
+                        channelName = CHANNEL_MAP[o.channel] || o.channel;
+                    }
+
+                    let channelSvg = '';
+                    if (o.status !== 'closed') {
+                        if (o.channel === 'wechat') {
+                            channelSvg = '<svg t="1784464606919" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M337.387283 341.82659c-17.757225 0-35.514451 11.83815-35.514451 29.595375s17.757225 29.595376 35.514451 29.595376 29.595376-11.83815 29.595376-29.595376c0-18.49711-11.83815-29.595376-29.595376-29.595375zM577.849711 513.479769c-11.83815 0-22.936416 12.578035-22.936416 23.6763 0 12.578035 11.83815 23.676301 22.936416 23.676301 17.757225 0 29.595376-11.83815 29.595376-23.676301s-11.83815-23.676301-29.595376-23.6763zM501.641618 401.017341c17.757225 0 29.595376-12.578035 29.595376-29.595376 0-17.757225-11.83815-29.595376-29.595376-29.595375s-35.514451 11.83815-35.51445 29.595375 17.757225 29.595376 35.51445 29.595376zM706.589595 513.479769c-11.83815 0-22.936416 12.578035-22.936416 23.6763 0 12.578035 11.83815 23.676301 22.936416 23.676301 17.757225 0 29.595376-11.83815 29.595376-23.676301s-11.83815-23.676301-29.595376-23.6763z" fill="#28C445"></path><path d="M510.520231 2.959538C228.624277 2.959538 0 231.583815 0 513.479769s228.624277 510.520231 510.520231 510.520231 510.520231-228.624277 510.520231-510.520231-228.624277-510.520231-510.520231-510.520231zM413.595376 644.439306c-29.595376 0-53.271676-5.919075-81.387284-12.578034l-81.387283 41.433526 22.936416-71.768786c-58.450867-41.433526-93.965318-95.445087-93.965317-159.815029 0-113.202312 105.803468-201.988439 233.803468-201.98844 114.682081 0 216.046243 71.028902 236.023121 166.473989-7.398844-0.739884-14.797688-1.479769-22.196532-1.479769-110.982659 1.479769-198.289017 85.086705-198.289017 188.67052 0 17.017341 2.959538 33.294798 7.398844 49.572255-7.398844 0.739884-15.537572 1.479769-22.936416 1.479768z m346.265896 82.867052l17.757225 59.190752-63.630058-35.514451c-22.936416 5.919075-46.612717 11.83815-70.289017 11.83815-111.722543 0-199.768786-76.947977-199.768786-172.393063-0.739884-94.705202 87.306358-171.653179 198.289017-171.65318 105.803468 0 199.028902 77.687861 199.028902 172.393064 0 53.271676-34.774566 100.624277-81.387283 136.138728z" fill="#28C445"></path></svg>';
+                        } else if (o.channel === 'alipay') {
+                            channelSvg = '<svg t="1784464866099" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M230.771014 576.556522c-12.614493 9.646377-25.228986 23.744928-28.93913 42.295652-5.194203 24.486957-0.742029 55.652174 22.26087 80.13913 28.93913 28.93913 72.718841 37.101449 92.011594 38.585508 51.2 3.710145 106.110145-22.26087 147.663768-50.457971 16.324638-11.130435 43.77971-34.133333 70.492754-69.750725-59.362319-30.423188-133.565217-64.556522-212.22029-61.588406-41.553623 1.484058-70.492754 9.646377-91.269566 20.776812zM983.188406 712.347826c25.971014-61.588406 40.811594-129.113043 40.811594-200.347826 0-281.971014-230.028986-512-512-512S0 230.028986 0 512s230.028986 512 512 512c170.666667 0 321.298551-83.849275 414.794203-212.22029C838.492754 768.742029 693.797101 696.023188 604.011594 652.985507c-42.295652 48.973913-105.368116 97.205797-176.602898 117.982609-44.521739 13.356522-85.333333 18.550725-126.886957 9.646377-42.295652-8.904348-72.718841-28.197101-90.527536-47.489855-8.904348-10.388406-19.292754-22.26087-27.455073-37.843479 0.742029 0.742029 0.742029 2.226087 0.742029 2.968116 0 0-4.452174-7.42029-7.420289-19.292753-1.484058-5.936232-2.968116-11.872464-3.710145-17.808696-0.742029-4.452174-0.742029-8.904348 0-12.614493-0.742029-7.42029 0-15.582609 1.484058-23.744927 4.452174-20.776812 12.614493-43.77971 35.617391-65.298551 48.973913-48.231884 115.014493-50.457971 149.147826-50.457971 50.457971 0.742029 138.017391 22.26087 212.22029 48.973913 20.776812-43.77971 34.133333-89.785507 42.295652-121.692754H304.973913v-33.391304h158.052174v-66.782609H272.324638v-34.133333h190.701449v-66.782609c0-8.904348 2.226087-16.324638 16.324638-16.324637h74.944927v83.107246h207.026087v33.391304H554.295652v66.782609H719.768116S702.701449 494.933333 651.501449 586.202899c115.014493 40.811594 277.518841 104.626087 331.686957 126.144927z m0 0" fill="#06B4FD"></path></svg>';
+                        } else if (o.channel === 'ysf') {
+                            channelSvg = '<svg width="24" height="24" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#E6212A"/><text x="50" y="48" text-anchor="middle" fill="white" font-size="20" font-weight="bold">云闪付</text><text x="50" y="68" text-anchor="middle" fill="white" font-size="10" font-weight="500">UnionPay</text></svg>';
+                        } else if (o.channel === 'fsnl') {
+                            channelSvg = '<svg width="24" height="24" viewBox="0 0 1028 1024" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M241.82183119 574.09222273c0-71.60621214 247.01903754-71.60621214 247.01903754-107.40931822 0-42.96001209-390.23146183-46.54723709-390.23146183-110.98003125s229.13451247-57.29136811 229.13451246-93.09447416-175.44584934-42.96001209-229.13451246-46.53072512c-57.29136811 82.33383119-93.07796221 189.74314941-93.07796221 293.59826656 0 282.82214361 229.13348047 508.36943109 508.38491106 508.36943109 175.42933737 0 336.54279869-89.49176921 426.03456791-229.13451248-143.19694431-17.90103703-698.12909247-100.23486823-698.12909247-214.80212446z" fill="#36ab60"></path><path d="M478.09673771 255.45149307c0 57.29136811-225.53077551 53.70517511-225.53077551 82.35034316 0 42.96001209 443.93663693 46.53072512 443.93663693 128.88106828 0 64.43279416-225.54728748 71.60621214-225.54728747 100.25241219 0 35.80310607 447.52386193 75.17692517 529.87420509 82.3338312 10.72761905-46.53072512 17.90103703-93.07796221 17.90103704-143.19591232-0.01651197-282.85516755-229.13348047-508.40142302-508.40142303-508.40142303-164.66869438 0-307.88111867 75.19343714-400.97559285 193.3303744 82.33383119 7.15690603 368.7431998 17.90206904 368.7431998 64.44827412z" fill="#17abe3"></path></svg>';
+                        } else {
+                            channelSvg = '<svg width="24" height="24" viewBox="0 0 30 30"><circle cx="15" cy="15" r="14" fill="#8a9bb0"/><text x="15" y="19" text-anchor="middle" fill="white" font-size="8">?</text></svg>';
+                        }
+                    }
+                    if (o.status === 'closed') {
+                        channelSvg = '<svg width="24" height="24" viewBox="0 0 30 30"><circle cx="15" cy="15" r="14" fill="#e8edf3"/><text x="15" y="19" text-anchor="middle" fill="#bcc8d8" font-size="8">?</text></svg>';
+                    }
+
+                    const time = new Date(o.createTime);
+                    const dateStr = time.getFullYear() + '-' + String(time.getMonth() + 1).padStart(2, '0') + '-' + String(time.getDate()).padStart(2, '0') + ' ' +
+                        String(time.getHours()).padStart(2, '0') + ':' + String(time.getMinutes()).padStart(2, '0');
+
+                    let statusHtml = '';
+                    let amountHtml = '';
+                    if (o.status === 'refunding') {
+                        statusHtml = `<span class="ol-status refunding">退款中</span>`;
+                        amountHtml = `<div class="ol-right">¥${formatAmount(o.amount)}</div>`;
+                    } else if (o.status === 'success') {
+                        statusHtml = `<span class="ol-status success">支付成功</span>`;
+                        amountHtml = `<div class="ol-right">¥${formatAmount(o.amount)}</div>`;
+                    } else if (o.status === 'pending') {
+                        statusHtml = `<span class="ol-status pending">未付款</span>`;
+                        amountHtml = `<div class="ol-right">¥${formatAmount(o.amount)}</div>`;
+                    } else if (o.status === 'closed') {
+                        statusHtml = `<span class="ol-status closed">已关闭订单</span>`;
+                        amountHtml = `<div class="ol-right">¥${formatAmount(o.amount)}</div>`;
+                    } else if (o.status === 'refunded') {
+                        statusHtml = `<span class="ol-status refunded">已全额退款</span>`;
+                        amountHtml = `<div class="ol-right">¥${formatAmount(o.amount)}</div>`;
+                    } else if (o.status === 'partial_refunded') {
+                        statusHtml = `<span class="ol-status partial_refunded">已部分退款</span>`;
+                        amountHtml = `<div class="ol-right">¥${formatAmount(o.amount)}</div>`;
+                    }
+
+                    html += `
+                        <div class="order-list-item" data-order-id="${o.id}" data-month="${o.createTime.slice(0, 7)}">
+                            <div class="ol-left">
+                                <div class="ol-icon">${channelSvg}</div>
+                                <div class="ol-info">
+                                    <div class="ol-channel-name">${channelName}</div>
+                                    <div class="ol-meta">
+                                        <span>${dateStr}</span>
+                                        <span>${statusHtml}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${amountHtml}
+                        </div>
+                    `;
+                });
+                allOrderList.innerHTML = html;
+
+                allOrderList.querySelectorAll('.order-list-item').forEach(el => {
+                    el.addEventListener('click', function(e) {
+                        if (e.target.tagName === 'BUTTON') return;
+                        const id = this.dataset.orderId;
+                        openOrderDetail(id);
+                    });
+                });
+            }
+
+            let refreshTimer = null, refreshAttempt = 0;
+            const backoffDelays = [5000, 10000, 20000, 30000];
+            function scheduleNextRefresh() {
+                const delay = refreshAttempt < backoffDelays.length ? backoffDelays[refreshAttempt] : 30000;
+                refreshTimer = setTimeout(() => { refreshBill(); refreshAttempt++; scheduleNextRefresh(); }, delay);
+            }
+
+            function refreshBill() {
+                renderBillSummary();
+                renderOrderList();
+                updateTimeDisplay();
+                const hasFilter = (filterStatus !== 'all' || filterChannel !== 'all' || filterSearch.trim() !== '' || filterMin !== '' || filterMax !== '');
+                filterDot.classList.toggle('hidden', !hasFilter);
+            }
+
+            // ---------- 时间筛选弹窗 ----------
+            function openTimeSheet() {
+                // 初始化显示当前模式
+                if (timeMode === 'month') {
+                    document.querySelector('#timeTabs .tp-tab[data-tab="month"]').click();
+                    tempYear = currentYear;
+                    tempMonth = currentMonth;
+                    populateMonthPicker();
+                } else {
+                    document.querySelector('#timeTabs .tp-tab[data-tab="custom"]').click();
+                    startDateDisplay.textContent = customStart;
+                    endDateDisplay.textContent = customEnd;
+                }
+                timeSheet.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeTimeSheet() { timeSheet.classList.remove('active'); document.body.style.overflow = ''; }
+
+            function applyTimeFilter() {
+                const activeTab = document.querySelector('#timeTabs .tp-tab.active');
+                if (activeTab.dataset.tab === 'month') {
+                    timeMode = 'month';
+                    currentYear = tempYear;
+                    currentMonth = tempMonth;
+                } else {
+                    // 自定义
+                    const start = startDateDisplay.textContent.trim();
+                    const end = endDateDisplay.textContent.trim();
+                    if (!start || !end) {
+                        showToast('请选择完整的日期范围');
+                        return;
+                    }
+                    const startDate = new Date(start), endDate = new Date(end);
+                    if (startDate > endDate) {
+                        showToast('起始日期不能晚于结束日期');
+                        return;
+                    }
+                    const diff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
+                    if (diff > 30) {
+                        showToast('自定义区间不能超过30天');
+                        return;
+                    }
+                    timeMode = 'custom';
+                    customStart = start;
+                    customEnd = end;
+                }
+                closeTimeSheet();
+                refreshBill();
+                if (document.getElementById('pageReport').classList.contains('active')) {
+                    renderReportPage();
+                }
+                showToast('时间筛选已应用');
+            }
+
+            function resetTimeFilter() {
+                const now = new Date();
+                timeMode = 'month';
+                currentYear = now.getFullYear();
+                currentMonth = now.getMonth() + 1;
+                customStart = ''; customEnd = '';
+                document.querySelector('#timeTabs .tp-tab[data-tab="month"]').click();
+                tempYear = currentYear;
+                tempMonth = currentMonth;
+                populateMonthPicker();
+                closeTimeSheet();
+                refreshBill();
+                if (document.getElementById('pageReport').classList.contains('active')) {
+                    renderReportPage();
+                }
+                showToast('已重置为当月');
+            }
+
+            timeTrigger.addEventListener('click', openTimeSheet);
+            timeSheetClose.addEventListener('click', closeTimeSheet);
+            timeSheet.addEventListener('click', function(e) { if (e.target === this) closeTimeSheet(); });
+            timeResetBtn.addEventListener('click', resetTimeFilter);
+            timeApplyBtn.addEventListener('click', applyTimeFilter);
+
+            document.querySelectorAll('#timeTabs .tp-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    document.querySelectorAll('#timeTabs .tp-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    if (this.dataset.tab === 'month') {
+                        timeMonthPanel.style.display = 'block';
+                        timeCustomPanel.classList.add('hidden');
+                        tempYear = currentYear;
+                        tempMonth = currentMonth;
+                        populateMonthPicker();
+                    } else {
+                        timeMonthPanel.style.display = 'none';
+                        timeCustomPanel.classList.remove('hidden');
+                        // 若无自定义数据，填充本月第一天和最后一天
+                        if (!customStart || !customEnd) {
+                            const now = new Date();
+                            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+                            const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                            startDateDisplay.textContent = firstDay.toISOString().slice(0, 10);
+                            endDateDisplay.textContent = lastDay.toISOString().slice(0, 10);
+                        } else {
+                            startDateDisplay.textContent = customStart;
+                            endDateDisplay.textContent = customEnd;
+                        }
+                    }
+                });
+            });
+            // 默认激活“按月份”
+            document.querySelector('#timeTabs .tp-tab[data-tab="month"]').click();
+
+            // 综合筛选弹窗（保持不变）
+            function openFilterSheet() {
+                fsStatus.value = filterStatus; fsChannel.value = filterChannel; fsSearch.value = filterSearch;
+                fsMin.value = filterMin; fsMax.value = filterMax;
+                filterSheet.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeFilterSheet() { filterSheet.classList.remove('active'); document.body.style.overflow = ''; }
+            function applyFilter() {
+                const status = fsStatus.value, channel = fsChannel.value, search = fsSearch.value;
+                const min = fsMin.value.trim(), max = fsMax.value.trim();
+                const minVal = parseFloat(min), maxVal = parseFloat(max);
+                if (min && (isNaN(minVal) || minVal < 0)) { showToast('请输入有效的最低金额'); return; }
+                if (max && (isNaN(maxVal) || maxVal < 0)) { showToast('请输入有效的最高金额'); return; }
+                if (min && max && minVal > maxVal) { showToast('最低金额不能大于最高金额'); return; }
+                filterStatus = status; filterChannel = channel; filterSearch = search; filterMin = min; filterMax = max;
+                closeFilterSheet();
+                refreshBill();
+                if (document.getElementById('pageReport').classList.contains('active')) {
+                    renderReportPage();
+                }
+                showToast('筛选已应用');
+            }
+            function resetFilter() {
+                fsStatus.value = 'all'; fsChannel.value = 'all'; fsSearch.value = '';
+                fsMin.value = ''; fsMax.value = '';
+                filterStatus = 'all'; filterChannel = 'all'; filterSearch = ''; filterMin = ''; filterMax = '';
+                closeFilterSheet();
+                refreshBill();
+                if (document.getElementById('pageReport').classList.contains('active')) {
+                    renderReportPage();
+                }
+                showToast('已重置筛选');
+            }
+            filterTrigger.addEventListener('click', openFilterSheet);
+            fsClose.addEventListener('click', closeFilterSheet);
+            filterSheet.addEventListener('click', function(e) { if (e.target === this) closeFilterSheet(); });
+            fsReset.addEventListener('click', resetFilter);
+            fsApply.addEventListener('click', applyFilter);
+
+            // ============================================================
+            //  报表页渲染（使用滚轮选择器）
+            // ============================================================
+            const monthSelectBtn = document.getElementById('monthSelectBtn');
+            const monthDisplayLabel = document.getElementById('monthDisplayLabel');
+            const monthPickerSheet = document.getElementById('monthPickerSheet');
+            const monthPickerClose = document.getElementById('monthPickerClose');
+            const monthPickerReset = document.getElementById('monthPickerReset');
+            const monthPickerApply = document.getElementById('monthPickerApply');
+            const pickerYearCol = document.getElementById('pickerYearCol');
+            const pickerMonthCol = document.getElementById('pickerMonthCol');
+
+            let reportYear = currentYear;
+            let reportMonth = currentMonth;
+            let tempReportYear = reportYear, tempReportMonth = reportMonth;
+
+            function populateReportPicker() {
+                const available = getAvailableMonths();
+                const years = [...new Set(available.map(item => item.year))].sort((a, b) => b - a);
+                if (years.length === 0) {
+                    pickerYearCol.innerHTML = '<div class="picker-item empty">暂无数据</div>';
+                    pickerMonthCol.innerHTML = '';
+                    return;
+                }
+                let yearHtml = '';
+                years.forEach(y => {
+                    const active = (y === tempReportYear) ? 'active' : '';
+                    yearHtml += `<div class="picker-item ${active}" data-value="${y}">${y}年</div>`;
+                });
+                pickerYearCol.innerHTML = yearHtml;
+                let months = [];
+                if (tempReportYear) {
+                    const filtered = available.filter(item => item.year === tempReportYear);
+                    months = filtered.map(item => item.month).sort((a, b) => b - a);
+                }
+                if (months.length === 0) months = [1,2,3,4,5,6,7,8,9,10,11,12];
+                let monthHtml = '';
+                months.forEach(m => {
+                    const active = (m === tempReportMonth) ? 'active' : '';
+                    monthHtml += `<div class="picker-item ${active}" data-value="${m}">${m}月</div>`;
+                });
+                pickerMonthCol.innerHTML = monthHtml;
+                scrollToSelected(pickerYearCol, tempReportYear);
+                scrollToSelected(pickerMonthCol, tempReportMonth);
+            }
+
+            function syncReportPicker() {
+                // 同步年份
+                const yearItems = pickerYearCol.querySelectorAll('.picker-item');
+                let activeYear = tempReportYear;
+                let minDistYear = Infinity;
+                const yearRect = pickerYearCol.getBoundingClientRect();
+                const centerY = yearRect.top + yearRect.height / 2;
+                for (const item of yearItems) {
+                    const rect = item.getBoundingClientRect();
+                    const dist = Math.abs(rect.top + rect.height / 2 - centerY);
+                    if (dist < minDistYear) {
+                        minDistYear = dist;
+                        activeYear = parseInt(item.dataset.value);
+                    }
+                }
+                if (!isNaN(activeYear)) {
+                    yearItems.forEach(el => el.classList.remove('active'));
+                    const activeItem = pickerYearCol.querySelector(`.picker-item[data-value="${activeYear}"]`);
+                    if (activeItem) activeItem.classList.add('active');
+                    tempReportYear = activeYear;
+                    const available = getAvailableMonths();
+                    let months = available.filter(item => item.year === tempReportYear).map(item => item.month).sort((a, b) => b - a);
+                    if (months.length === 0) months = [1,2,3,4,5,6,7,8,9,10,11,12];
+                    if (!months.includes(tempReportMonth)) tempReportMonth = months[0];
+                    let monthHtml = '';
+                    months.forEach(m => {
+                        const active = (m === tempReportMonth) ? 'active' : '';
+                        monthHtml += `<div class="picker-item ${active}" data-value="${m}">${m}月</div>`;
+                    });
+                    pickerMonthCol.innerHTML = monthHtml;
+                    scrollToSelected(pickerMonthCol, tempReportMonth);
+                }
+                const monthItems = pickerMonthCol.querySelectorAll('.picker-item');
+                let activeMonth = tempReportMonth;
+                let minDistMonth = Infinity;
+                const monthRect = pickerMonthCol.getBoundingClientRect();
+                const centerM = monthRect.top + monthRect.height / 2;
+                for (const item of monthItems) {
+                    const rect = item.getBoundingClientRect();
+                    const dist = Math.abs(rect.top + rect.height / 2 - centerM);
+                    if (dist < minDistMonth) {
+                        minDistMonth = dist;
+                        activeMonth = parseInt(item.dataset.value);
+                    }
+                }
+                if (!isNaN(activeMonth)) {
+                    monthItems.forEach(el => el.classList.remove('active'));
+                    const activeItem = pickerMonthCol.querySelector(`.picker-item[data-value="${activeMonth}"]`);
+                    if (activeItem) activeItem.classList.add('active');
+                    tempReportMonth = activeMonth;
+                }
+            }
+
+            pickerYearCol.addEventListener('scroll', syncReportPicker);
+            pickerMonthCol.addEventListener('scroll', syncReportPicker);
+
+            function openMonthPicker() {
+                tempReportYear = reportYear;
+                tempReportMonth = reportMonth;
+                populateReportPicker();
+                monthPickerSheet.classList.add('active');
+                document.body.style.overflow = 'hidden';
+                setTimeout(() => {
+                    scrollToSelected(pickerYearCol, tempReportYear);
+                    scrollToSelected(pickerMonthCol, tempReportMonth);
+                }, 100);
+            }
+
+            function closeMonthPicker() {
+                monthPickerSheet.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+
+            function applyMonthPicker() {
+                reportYear = tempReportYear;
+                reportMonth = tempReportMonth;
+                closeMonthPicker();
+                renderReportPage();
+                monthDisplayLabel.textContent = reportYear + '年' + reportMonth + '月';
+                showToast('月份已切换');
+            }
+
+            function resetMonthPicker() {
+                const now = new Date();
+                reportYear = now.getFullYear();
+                reportMonth = now.getMonth() + 1;
+                tempReportYear = reportYear;
+                tempReportMonth = reportMonth;
+                closeMonthPicker();
+                renderReportPage();
+                monthDisplayLabel.textContent = reportYear + '年' + reportMonth + '月';
+                showToast('已重置为当月');
+            }
+
+            monthSelectBtn.addEventListener('click', openMonthPicker);
+            monthPickerClose.addEventListener('click', closeMonthPicker);
+            monthPickerApply.addEventListener('click', applyMonthPicker);
+            monthPickerReset.addEventListener('click', resetMonthPicker);
+            monthPickerSheet.addEventListener('click', function(e) { if (e.target === this) closeMonthPicker(); });
+
+            function renderReportPage() {
+                const now = new Date();
+                const currentYear = now.getFullYear();
+                const currentMonth = now.getMonth() + 1;
+                const currentDay = now.getDate();
+                const isCurrentMonth = reportYear === currentYear && reportMonth === currentMonth;
+                const endDay = isCurrentMonth ? currentDay : new Date(reportYear, reportMonth, 0).getDate();
+                const range = {
+                    start: reportYear + '-' + String(reportMonth).padStart(2, '0') + '-01',
+                    end: reportYear + '-' + String(reportMonth).padStart(2, '0') + '-' + String(endDay).padStart(2, '0')
+                };
+                const monthOrders = allOrders.filter(o => {
+                    const d = o.createTime.slice(0, 10);
+                    return d >= range.start && d <= range.end;
+                });
+                const finalOrders = monthOrders.filter(o => o.status === 'success' || o.status === 'refunded' || o.status === 'partial_refunded');
+                const incomeOrders = finalOrders.filter(o => o.status === 'success');
+                const refundOrders = finalOrders.filter(o => o.status === 'refunded' || o.status === 'partial_refunded');
+
+                const totalIncome = incomeOrders.reduce((s, o) => s + o.amount, 0);
+                const incomeCount = incomeOrders.length;
+                const totalRefund = refundOrders.reduce((s, o) => s + (o.refundAmount || 0), 0);
+                const refundCount = refundOrders.length;
+
+                document.getElementById('statIncome').textContent = '¥' + formatAmount(totalIncome);
+                document.getElementById('statIncomeCnt').textContent = incomeCount;
+                document.getElementById('statRefund').textContent = '¥' + formatAmount(totalRefund);
+                document.getElementById('statRefundCnt').textContent = refundCount;
+                document.getElementById('reportTimeRange').textContent = reportYear + '年' + reportMonth + '月';
+
+                // 支付渠道分布
+                const channelStats = {};
+                CHANNEL_LIST.forEach(ch => { channelStats[ch] = 0; });
+                incomeOrders.forEach(o => {
+                    const ch = o.channel || 'unknown';
+                    if (channelStats[ch] !== undefined) channelStats[ch] += o.amount;
+                });
+                const channelContainer = document.getElementById('channelDistribution');
+                const hasData = CHANNEL_LIST.some(ch => channelStats[ch] > 0);
+                if (!hasData) {
+                    channelContainer.innerHTML = '<div class="no-data">暂无数据</div>';
+                } else {
+                    let html = '';
+                    CHANNEL_LIST.forEach(ch => {
+                        const amt = channelStats[ch] || 0;
+                        const color = CHANNEL_COLORS[ch] || '#8a9bb0';
+                        html += `<div class="ch-item">
+                            <div class="ch-name"><span class="ch-dot" style="background:${color};"></span>${CHANNEL_MAP[ch]}</div>
+                            <div class="ch-amount">¥${formatAmount(amt)}</div>
+                        </div>`;
+                    });
+                    channelContainer.innerHTML = html;
+                }
+
+                // 数据明细
+                const daysInMonth = endDay;
+                const dailyData = [];
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const dateStr = reportYear + '-' + String(reportMonth).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+                    const dayOrders = incomeOrders.filter(o => o.createTime.slice(0, 10) === dateStr);
+                    const total = dayOrders.reduce((s, o) => s + o.amount, 0);
+                    dailyData.push({ date: dateStr, total });
+                }
+                const detailBody = document.getElementById('detailBody');
+                const sortedDays = dailyData.slice().reverse();
+                if (sortedDays.every(item => item.total === 0)) {
+                    detailBody.innerHTML = '<tr><td colspan="3" class="no-data">暂无数据</td></tr>';
+                } else {
+                    let html = '';
+                    sortedDays.forEach(item => {
+                        html += `<tr>
+                            <td>${item.date.slice(5)}</td>
+                            <td>—</td>
+                            <td class="amount">¥${formatAmount(item.total)}</td>
+                        </tr>`;
+                    });
+                    detailBody.innerHTML = html;
+                }
+            }
+
+            // 报表页入口
+            document.getElementById('reportBtn').addEventListener('click', function() {
+                const now = new Date();
+                reportYear = now.getFullYear();
+                reportMonth = now.getMonth() + 1;
+                tempReportYear = reportYear;
+                tempReportMonth = reportMonth;
+                monthDisplayLabel.textContent = reportYear + '年' + reportMonth + '月';
+                switchPage('pageReport');
+                renderReportPage();
+            });
+
+            document.getElementById('reportBackBtn').addEventListener('click', function() {
+                switchPage('pageBill');
+            });
+
+            // ============================================================
+            //  首页 - 支付成功订单列表（10笔）
+            // ============================================================
+            function getSuccessOrders() {
+                return allOrders.filter(o => o.status === 'success')
+                    .sort((a, b) => new Date(b.payTime || b.createTime) - new Date(a.payTime || a.createTime))
+                    .slice(0, 10);
+            }
+
+            function renderHomeSuccessOrders() {
+                const orders = getSuccessOrders();
+                document.getElementById('successOrderBadge').textContent = orders.length;
+                if (orders.length === 0) {
+                    document.getElementById('successOrderList').innerHTML = '<div class="empty-state" style="padding:16px 0;font-size:14px;color:#bcc8d8;">暂无支付成功订单</div>';
+                    return;
+                }
+                let html = '';
+                orders.forEach(o => {
+                    const time = new Date(o.payTime || o.createTime);
+                    const dateStr = time.getFullYear() + '-' + String(time.getMonth() + 1).padStart(2, '0') + '-' + String(time.getDate()).padStart(2, '0');
+                    const timeStr = String(time.getHours()).padStart(2, '0') + ':' + String(time.getMinutes()).padStart(2, '0');
+                    html += `
+                        <div class="order-success-item">
+                            <div class="osi-left">
+                                <div class="osi-amount">¥${formatAmount(o.amount)}</div>
+                                <div class="osi-meta"><span class="osi-id">${o.id}</span><span>${dateStr} ${timeStr}</span></div>
+                            </div>
+                            <div class="osi-right">›</div>
+                        </div>
+                    `;
+                });
+                document.getElementById('successOrderList').innerHTML = html;
+                document.querySelectorAll('.order-success-item').forEach(el => {
+                    el.addEventListener('click', function() { switchPage('pageBill'); });
+                });
+            }
+
+            // ============================================================
+            //  首页 - 生成收款码
+            // ============================================================
+            document.getElementById('generateQrBtn').addEventListener('click', function() {
+                const amount = parseFloat(document.getElementById('amountInput').value);
+                if (isNaN(amount) || amount <= 0) { showToast('请输入有效的收款金额'); return; }
+                const note = document.getElementById('noteInput').value.trim().slice(0, 20);
+                const channel = CHANNEL_LIST[Math.floor(Math.random() * CHANNEL_LIST.length)];
+                const now = new Date();
+                const expireTime = new Date(now.getTime() + 5 * 60000);
+                const order = {
+                    id: 'ORD' + String(Date.now()).slice(-6),
+                    amount: Math.round(amount * 100) / 100,
+                    channel: channel,
+                    note: note,
+                    status: 'pending',
+                    merchantName: MERCHANT_NAME,
+                    createTime: now.toISOString(),
+                    payTime: null,
+                    closeTime: null,
+                    refundTime: null,
+                    refundAmount: 0,
+                    refundId: null,
+                    expireTime: expireTime.toISOString(),
+                    transactionId: null,
+                    refunds: []
+                };
+                allOrders.unshift(order);
+                saveOrders();
+                document.getElementById('noteInput').value = '';
+                showQrCode(order.id);
+                renderHomeSuccessOrders();
+                updateTodayStats();
+                showToast('收款码已生成，5分钟内有效');
+            });
+
+            // ============================================================
+            //  收款码展示
+            // ============================================================
+            let qrInterval = null;
+            function showQrCode(orderId) {
+                const order = getOrderById(orderId);
+                if (!order) return;
+                if (order.expireTime && new Date(order.expireTime) < new Date()) {
+                    showToast('订单已超时，无法出示收款码');
+                    return;
+                }
+                const qrData = { merchant: MERCHANT_NAME, amount: order.amount, orderId: order.id, time: order.createTime };
+                const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(JSON.stringify(qrData));
+                document.getElementById('qrCodeModalImg').src = qrUrl;
+                document.getElementById('qrCodeModalAmount').textContent = formatAmount(order.amount);
+                document.getElementById('qrCodeModalNote').textContent = order.note || '无备注';
+                const updateExpire = function() {
+                    if (!order.expireTime) {
+                        document.getElementById('qrCodeModalExpire').textContent = '已过期';
+                        document.getElementById('qrCodeModalExpire').style.color = '#e53935';
+                        return;
+                    }
+                    const remain = Math.max(0, Math.floor((new Date(order.expireTime).getTime() - Date.now()) / 1000));
+                    if (remain <= 0) {
+                        document.getElementById('qrCodeModalExpire').textContent = '已过期';
+                        document.getElementById('qrCodeModalExpire').style.color = '#e53935';
+                        if (qrInterval) { clearInterval(qrInterval); qrInterval = null; }
+                        const curOrder = getOrderById(order.id);
+                        if (curOrder && curOrder.status === 'pending') {
+                            curOrder.status = 'closed';
+                            curOrder.closeTime = new Date().toISOString();
+                            saveOrders();
+                            refreshBill();
+                            renderHomeSuccessOrders();
+                            updateTodayStats();
+                            closeQrCodeModal();
+                            showToast('订单超时已关闭');
+                        }
+                    } else {
+                        const mins = Math.floor(remain / 60), secs = remain % 60;
+                        document.getElementById('qrCodeModalExpire').textContent = '剩余 ' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+                        document.getElementById('qrCodeModalExpire').style.color = '#f9a825';
+                    }
+                };
+                updateExpire();
+                if (qrInterval) clearInterval(qrInterval);
+                qrInterval = setInterval(updateExpire, 1000);
+                document.getElementById('qrCodeModal').classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeQrCodeModal() {
+                document.getElementById('qrCodeModal').classList.remove('active');
+                document.body.style.overflow = '';
+                if (qrInterval) { clearInterval(qrInterval); qrInterval = null; }
+            }
+            document.getElementById('qrCodeModalClose').addEventListener('click', closeQrCodeModal);
+            document.getElementById('qrCodeModalConfirm').addEventListener('click', closeQrCodeModal);
+            document.getElementById('qrCodeModal').addEventListener('click', function(e) { if (e.target === this) closeQrCodeModal(); });
+
+            // ============================================================
+            //  订单详情弹窗
+            // ============================================================
+            function openOrderDetail(orderId) {
+                const order = getOrderById(orderId);
+                if (!order) return;
+
+                let ch = '—';
+                if ((order.status === 'success' || order.status === 'refunded' || order.status === 'refunding' || order.status === 'partial_refunded') && order.channel) {
+                    ch = CHANNEL_MAP[order.channel] || order.channel;
+                }
+                const statusLabel = STATUS_LABEL[order.status] || order.status;
+
+                let timeNodes = '';
+                const createTime = new Date(order.createTime);
+                timeNodes += `<div class="detail-item"><span class="label">创建时间</span><span class="value">${createTime.toLocaleString()}</span></div>`;
+                if (order.payTime) {
+                    const pt = new Date(order.payTime);
+                    timeNodes += `<div class="detail-item"><span class="label">支付时间</span><span class="value">${pt.toLocaleString()}</span></div>`;
+                }
+                if (order.closeTime) {
+                    const ct = new Date(order.closeTime);
+                    timeNodes += `<div class="detail-item"><span class="label">关闭时间</span><span class="value">${ct.toLocaleString()}</span></div>`;
+                }
+                if (order.refundTime) {
+                    const rt = new Date(order.refundTime);
+                    timeNodes += `<div class="detail-item"><span class="label">退款时间</span><span class="value">${rt.toLocaleString()}</span></div>`;
+                }
+
+                let statusStyle = '';
+                if (order.status === 'pending') statusStyle = 'background:#FFF3E0;color:#E65100;padding:2px 10px;border-radius:12px;';
+                else if (order.status === 'paying') statusStyle = 'background:#e3f2fd;color:#1565c0;padding:2px 10px;border-radius:12px;';
+                else if (order.status === 'success') statusStyle = 'background:#e8f8ee;color:#07c160;padding:2px 10px;border-radius:12px;';
+                else if (order.status === 'closed') statusStyle = 'background:#ECEFF1;color:#546E7A;padding:2px 10px;border-radius:12px;';
+                else if (order.status === 'refunded') statusStyle = 'background:#FFEBEE;color:#C62828;padding:2px 10px;border-radius:12px;';
+                else if (order.status === 'refunding') statusStyle = 'background:#E3F2FD;color:#1565C0;padding:2px 10px;border-radius:12px;';
+                else if (order.status === 'partial_refunded') statusStyle = 'background:#F3E5F5;color:#7B1FA2;padding:2px 10px;border-radius:12px;';
+
+                let transactionIdHtml = '';
+                if (order.status === 'success' || order.status === 'refunded' || order.status === 'refunding' || order.status === 'partial_refunded') {
+                    transactionIdHtml = `<div class="detail-item"><span class="label">支付流水号</span><span class="value">${order.transactionId || '—'}</span></div>`;
+                }
+
+                let refundHtml = '';
+                if (order.refunds && order.refunds.length > 0) {
+                    let listHtml = '';
+                    order.refunds.forEach(r => {
+                        const statusText = r.status === 'success' ? '成功' : (r.status === 'pending' ? '处理中' : '失败');
+                        const statusClass = r.status === 'success' ? '' : (r.status === 'pending' ? 'pending' : 'fail');
+                        listHtml += `<div class="refund-item"><span class="refund-amount">-¥${formatAmount(r.amount)}</span><span class="refund-id">${r.refundId || '—'}</span><span class="refund-time">${r.time ? new Date(r.time).toLocaleString() : ''}</span><span class="refund-status ${statusClass}">${statusText}</span></div>`;
+                    });
+                    refundHtml = `<div class="refund-list"><div style="font-size:13px;color:#6b7a8f;margin-bottom:4px;">退款记录</div>${listHtml}</div>`;
+                }
+
+                let continueRefundBtnHtml = '';
+                if (order.status === 'success' || order.status === 'partial_refunded') {
+                    const refunds = order.refunds || [];
+                    const totalRefunded = refunds.reduce((sum, r) => sum + r.amount, 0);
+                    const remain = order.amount - totalRefunded;
+                    if (remain > 0.01) {
+                        const btnText = order.status === 'success' ? '发起退款' : '继续退款';
+                        continueRefundBtnHtml = `<div class="detail-actions"><button class="btn-danger" id="continueRefundBtn">${btnText}（可退 ¥${formatAmount(remain)}）</button></div>`;
+                    }
+                }
+
+                let actionsHtml = '';
+                if (order.status === 'pending') {
+                    actionsHtml = `<div class="detail-actions"><button class="btn-close-order" id="detailCloseBtn">关闭订单</button></div>`;
+                }
+
+                let finalActionsHtml = '';
+                if (continueRefundBtnHtml) finalActionsHtml = continueRefundBtnHtml;
+                else if (actionsHtml) finalActionsHtml = actionsHtml;
+
+                const noteDisplay = '-';
+
+                const modalBody = document.getElementById('modalBody');
+                modalBody.innerHTML = `
+                    <div class="detail-item"><span class="label">订单号</span><span class="value">${order.id}</span></div>
+                    <div class="detail-item"><span class="label">状态</span><span class="value" style="${statusStyle}">${statusLabel}</span></div>
+                    <div class="detail-item"><span class="label">金额</span><span class="value">¥${formatAmount(order.amount)}</span></div>
+                    <div class="detail-item"><span class="label">渠道</span><span class="value">${ch}</span></div>
+                    <div class="detail-item"><span class="label">备注</span><span class="value">${noteDisplay}</span></div>
+                    ${transactionIdHtml}
+                    ${refundHtml}
+                    ${timeNodes}
+                    ${finalActionsHtml}
+                `;
+
+                document.getElementById('orderModal').classList.add('active');
+                document.body.style.overflow = 'hidden';
+
+                const closeBtn = document.getElementById('detailCloseBtn');
+                if (closeBtn) {
+                    closeBtn.onclick = function() {
+                        if (order.status !== 'pending') { showToast('仅未付款订单可关闭'); return; }
+                        if (confirm('确认关闭该未付款订单？')) {
+                            order.status = 'closed';
+                            order.closeTime = new Date().toISOString();
+                            saveOrders();
+                            showToast('订单已关闭');
+                            closeOrderModal();
+                            refreshBill();
+                            renderHomeSuccessOrders();
+                            updateTodayStats();
+                        }
+                    };
+                }
+
+                const continueBtn = document.getElementById('continueRefundBtn');
+                if (continueBtn) {
+                    continueBtn.onclick = function() {
+                        const refunds = order.refunds || [];
+                        const totalRefunded = refunds.reduce((sum, r) => sum + r.amount, 0);
+                        const remain = order.amount - totalRefunded;
+                        if (remain <= 0.01) { showToast('订单已全额退款'); return; }
+                        const input = prompt('请输入退款金额（最大可退 ¥' + formatAmount(remain) + '）：', formatAmount(remain));
+                        if (input === null) return;
+                        const val = parseFloat(input);
+                        if (isNaN(val) || val <= 0 || val > remain) { showToast('请输入有效的退款金额'); return; }
+                        const refundRecord = {
+                            refundId: 'REF' + String(Date.now()).slice(-6),
+                            amount: val,
+                            time: new Date().toISOString(),
+                            status: 'pending'
+                        };
+                        order.status = 'refunding';
+                        if (!order.refunds) order.refunds = [];
+                        order.refunds.push(refundRecord);
+                        order.refundAmount = order.refunds.reduce((s, r) => s + r.amount, 0);
+                        order.refundId = refundRecord.refundId;
+                        saveOrders();
+                        showToast('退款已发起，处理中...');
+                        closeOrderModal();
+                        refreshBill();
+                        renderHomeSuccessOrders();
+                        updateTodayStats();
+                        setTimeout(() => {
+                            const curOrder = getOrderById(order.id);
+                            if (curOrder) {
+                                const pendingRefund = curOrder.refunds.find(r => r.status === 'pending');
+                                if (pendingRefund) {
+                                    pendingRefund.status = 'success';
+                                    curOrder.refundAmount = curOrder.refunds.reduce((s, r) => s + r.amount, 0);
+                                    if (curOrder.refundAmount >= curOrder.amount - 0.01) {
+                                        curOrder.status = 'refunded';
+                                    } else {
+                                        curOrder.status = 'partial_refunded';
+                                    }
+                                    saveOrders();
+                                    refreshBill();
+                                    renderHomeSuccessOrders();
+                                    updateTodayStats();
+                                    showToast('退款成功，金额 ¥' + formatAmount(val));
+                                }
+                            }
+                        }, 5000);
+                    };
+                }
+            }
+
+            function closeOrderModal() {
+                document.getElementById('orderModal').classList.remove('active');
+                document.body.style.overflow = '';
+            }
+            document.getElementById('modalCloseBtn').addEventListener('click', closeOrderModal);
+            document.getElementById('orderModal').addEventListener('click', function(e) { if (e.target === this) closeOrderModal(); });
+
+            // ============================================================
+            //  页面切换
+            // ============================================================
+            const navItems = document.querySelectorAll('.bottom-nav .nav-item');
+            const pages = {
+                home: document.getElementById('pageHome'),
+                bill: document.getElementById('pageBill'),
+                report: document.getElementById('pageReport'),
+                profile: document.getElementById('pageProfile')
+            };
+
+            function switchPage(pageId) {
+                Object.values(pages).forEach(p => p.classList.remove('active'));
+                document.getElementById(pageId).classList.add('active');
+                navItems.forEach(item => {
+                    item.classList.toggle('active', item.dataset.page === pageId);
+                });
+                if (pageId === 'pageHome') {
+                    renderHomeSuccessOrders();
+                    updateTodayStats();
+                }
+                if (pageId === 'pageBill') {
+                    refreshBill();
+                    if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+                    refreshAttempt = 0;
+                    scheduleNextRefresh();
+                }
+                if (pageId === 'pageReport') {
+                    renderReportPage();
+                }
+            }
+
+            navItems.forEach(item => {
+                item.addEventListener('click', function() {
+                    switchPage(this.dataset.page);
+                });
+            });
+
+            document.getElementById('viewAllBillBtn').addEventListener('click', function() {
+                switchPage('pageBill');
+            });
+
+            // ============================================================
+            //  我的
+            // ============================================================
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                if (confirm('确认退出登录？')) { showToast('已退出登录（演示）'); }
+            });
+            document.getElementById('settingVoice').addEventListener('change', function() {
+                showToast(this.checked ? '语音播报已开启' : '语音播报已关闭');
+            });
+
+            // ============================================================
+            //  启动
+            // ============================================================
+            const now = new Date();
+            currentYear = now.getFullYear();
+            currentMonth = now.getMonth() + 1;
+            reportYear = currentYear;
+            reportMonth = currentMonth;
+            tempYear = currentYear;
+            tempMonth = currentMonth;
+            monthDisplayLabel.textContent = reportYear + '年' + reportMonth + '月';
+
+            refreshBill();
+            renderHomeSuccessOrders();
+            updateTodayStats();
+            switchPage('pageHome');
+
+            console.log('✅ 商户端已启动（时间筛选：月份用滚轮，自定义用日期滚轮）');
+        })();
+    </script>
+</body>
+</html>

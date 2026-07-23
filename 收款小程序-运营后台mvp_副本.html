@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>运营后台</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
+    <style>
+        /* ===== 全局重置 ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #f4f6fa; height: 100vh; overflow: hidden; }
+
+        /* ===== 登录页 ===== */
+        .login-overlay { position: fixed; inset: 0; background: #f0f4fe; display: flex; align-items: center; justify-content: center; z-index: 1000; transition: opacity 0.3s; }
+        .login-overlay.hidden { opacity: 0; pointer-events: none; }
+        .login-box { background: #ffffff; border-radius: 24px; padding: 40px 36px; width: 380px; max-width: 92%; box-shadow: 0 20px 60px rgba(0,0,0,0.08); }
+        .login-box h2 { font-size: 24px; font-weight: 600; color: #0b1e3a; margin-bottom: 8px; }
+        .login-box .sub { color: #6f829a; font-size: 14px; margin-bottom: 28px; }
+        .login-box .form-group { margin-bottom: 18px; }
+        .login-box .form-group label { display: block; font-weight: 500; font-size: 13px; color: #2a4058; margin-bottom: 4px; }
+        .login-box .form-group input { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid #dce3ec; font-size: 14px; background: #ffffff; transition: border 0.15s; outline: none; }
+        .login-box .form-group input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        .login-box .btn-login { width: 100%; padding: 12px; background: #1e3a8a; color: #fff; border: none; border-radius: 30px; font-weight: 600; font-size: 16px; cursor: pointer; transition: background 0.15s; }
+        .login-box .btn-login:hover { background: #15317a; }
+        .login-box .error-msg { color: #b91c1c; font-size: 13px; margin-top: 8px; text-align: center; min-height: 20px; }
+
+        /* ===== 后台布局 ===== */
+        .app-container { display: flex; height: 100vh; opacity: 0; transition: opacity 0.3s; }
+        .app-container.show { opacity: 1; }
+
+        .sidebar { width: 220px; background: #ffffff; border-right: 1px solid #e9edf4; display: flex; flex-direction: column; padding: 24px 16px; flex-shrink: 0; }
+        .logo-area { display: flex; align-items: center; gap: 10px; margin-bottom: 40px; padding-left: 8px; }
+        .logo-icon { width: 36px; height: 36px; background: #1e3a8a; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 18px; }
+        .logo-text { font-weight: 600; font-size: 18px; color: #0b1e3a; letter-spacing: 0.3px; }
+        .logo-text span { color: #3b82f6; }
+        .nav-menu { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; color: #5a6a7e; font-weight: 500; font-size: 14px; cursor: pointer; transition: all 0.15s; border: none; background: none; width: 100%; text-align: left; }
+        .nav-item i { width: 20px; font-size: 16px; text-align: center; color: #8a9bb0; }
+        .nav-item:hover { background: #f0f4fe; color: #1e3a8a; }
+        .nav-item.active { background: #eef2ff; color: #1e3a8a; font-weight: 600; }
+        .nav-item.active i { color: #1e3a8a; }
+        .badge-count { margin-left: auto; background: #eef2ff; color: #1e3a8a; font-size: 12px; padding: 0 8px; border-radius: 20px; font-weight: 500; }
+        .sidebar-footer { padding-top: 16px; border-top: 1px solid #eef2f6; font-size: 13px; color: #8a9bb0; display: flex; align-items: center; justify-content: space-between; }
+        .sidebar-footer .logout-btn { background: none; border: none; color: #b91c1c; cursor: pointer; font-size: 13px; font-weight: 500; padding: 4px 8px; border-radius: 4px; }
+        .sidebar-footer .logout-btn:hover { background: #fef2f2; }
+
+        .main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f8fafd; }
+        .top-bar { background: #ffffff; padding: 16px 32px; border-bottom: 1px solid #e9edf4; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+        .page-title { font-size: 20px; font-weight: 600; color: #0b1e3a; }
+        .top-bar-actions { display: flex; align-items: center; gap: 16px; }
+        .user-badge { display: flex; align-items: center; gap: 8px; background: #f0f4fe; padding: 6px 14px 6px 12px; border-radius: 30px; font-size: 13px; color: #1e3a8a; font-weight: 500; }
+        .user-badge i { font-size: 16px; }
+        .content-wrapper { flex: 1; overflow-y: auto; padding: 24px 32px 40px 32px; }
+
+        /* ===== 统计卡片 ===== */
+        .stat-row { display: flex; gap: 20px; margin-bottom: 28px; flex-wrap: wrap; }
+        .stat-card { background: #ffffff; border-radius: 16px; padding: 18px 24px; flex: 1 1 160px; border: 1px solid #edf2f9; }
+        .stat-card .label { font-size: 13px; color: #7e8fa4; font-weight: 500; }
+        .stat-card .value { font-size: 28px; font-weight: 700; color: #0b1e3a; margin-top: 4px; }
+
+        /* ===== 工具栏 ===== */
+        .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 20px; background: #ffffff; padding: 12px 20px; border-radius: 14px; border: 1px solid #edf2f9; }
+        .toolbar .search-box { display: flex; align-items: center; background: #f4f6fa; border-radius: 30px; padding: 4px 16px 4px 14px; flex: 1 1 200px; }
+        .toolbar .search-box i { color: #9aabbf; font-size: 14px; margin-right: 8px; }
+        .toolbar .search-box input { border: none; background: transparent; padding: 8px 0; font-size: 14px; outline: none; width: 100%; color: #1a2b3e; }
+        .toolbar .search-box input::placeholder { color: #b0c0d2; }
+
+        /* ===== 统一下拉选择框 ===== */
+        select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            padding: 7px 32px 7px 14px;
+            border-radius: 30px;
+            border: 1px solid #dce3ec;
+            background-color: #ffffff;
+            font-size: 13px;
+            color: #1a2b3e;
+            cursor: pointer;
+            outline: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238a9bb0' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            transition: border-color 0.15s;
+            min-width: 100px;
+        }
+        select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        select:hover { border-color: #b3c5db; }
+        .modal-box select { width: 100%; }
+
+        .btn-primary { background: #1e3a8a; border: none; color: #fff; padding: 8px 20px; border-radius: 30px; font-weight: 500; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: background 0.15s; border: 1px solid transparent; white-space: nowrap; }
+        .btn-primary:hover { background: #15317a; }
+        .btn-outline { background: transparent; border: 1px solid #dce3ec; color: #3f5268; padding: 7px 18px; border-radius: 30px; font-weight: 500; font-size: 14px; cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-outline:hover { background: #f0f4fe; border-color: #b3c5db; }
+        .btn-sm { padding: 4px 12px; font-size: 12px; border-radius: 20px; }
+
+        .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 8px; border-radius: 30px; font-size: 12px; font-weight: 500; }
+        .status-badge .dot { width: 6px; height: 6px; border-radius: 10px; display: inline-block; }
+        .status-badge.active { background: #ecfdf5; color: #065f46; }
+        .status-badge.active .dot { background: #10b981; }
+        .status-badge.inactive { background: #fef2f2; color: #991b1b; }
+        .status-badge.inactive .dot { background: #ef4444; }
+        .status-badge.configured { background: #e0f2fe; color: #0369a1; }
+        .status-badge.configured .dot { background: #0ea5e9; }
+        .status-badge.not-configured { background: #f1f5f9; color: #64748b; }
+        .status-badge.not-configured .dot { background: #94a3b8; }
+
+        .table-card { background: #ffffff; border-radius: 16px; border: 1px solid #edf2f9; overflow: hidden; }
+        .table-scroll { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 700px; }
+        th { text-align: left; padding: 14px 16px; background: #fafcff; color: #3f5268; font-weight: 600; font-size: 12px; letter-spacing: 0.3px; border-bottom: 1px solid #e9edf4; }
+        td { padding: 14px 16px; border-bottom: 1px solid #f0f4fa; color: #1a2b3e; vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #fafcff; }
+        .text-muted { color: #7e8fa4; font-size: 13px; }
+
+        .expand-btn { cursor: pointer; user-select: none; display: inline-block; width: 24px; text-align: center; font-size: 16px; color: #6f829a; transition: transform 0.2s; background: none; border: none; padding: 0; }
+        .expand-btn:hover { color: #1e3a8a; }
+        .expand-btn.expanded { color: #1e3a8a; }
+        .child-row td { padding: 0 16px 16px 16px; background: #f8fafd; border-bottom: 1px solid #e9edf4; }
+        .child-row:hover td { background: #f8fafd; }
+        .child-content { padding: 16px 12px 12px 12px; background: #ffffff; border-radius: 12px; border: 1px solid #e9edf4; margin-top: 4px; }
+        .child-content .merchant-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+        .child-content .merchant-header .title { font-weight: 600; font-size: 14px; color: #0b1e3a; }
+        .child-content .merchant-header .title span { color: #6f829a; font-weight: 400; font-size: 13px; margin-left: 6px; }
+        .merchant-sub-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .merchant-sub-table th { background: #f4f6fa; padding: 8px 12px; text-align: left; font-weight: 500; color: #3f5268; border-bottom: 1px solid #e9edf4; font-size: 12px; }
+        .merchant-sub-table td { padding: 8px 12px; border-bottom: 1px solid #f0f4fa; background: #ffffff; }
+        .merchant-sub-table tr:last-child td { border-bottom: none; }
+        .merchant-sub-table tr:hover td { background: #fafcff; }
+        .merchant-sub-table .empty-row td { text-align: center; color: #8a9bb0; padding: 20px 0; background: #fafcff; }
+
+        .action-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        .action-group .btn-text { background: transparent; border: none; color: #1e3a8a; cursor: pointer; font-size: 13px; font-weight: 500; padding: 4px 8px; border-radius: 4px; transition: background 0.1s; text-decoration: underline; text-underline-offset: 2px; }
+        .action-group .btn-text:hover { background: #eef2ff; }
+        .action-group .btn-text.danger { color: #b91c1c; }
+        .action-group .btn-text.danger:hover { background: #fef2f2; }
+        .action-group .btn-text.small { font-size: 12px; padding: 2px 6px; }
+
+        /* ===== 模态框 ===== */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.25); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; z-index: 999; }
+        .modal-overlay.higher-z { z-index: 1000; }
+        .modal-overlay.open { display: flex; }
+        .modal-box { background: #ffffff; border-radius: 24px; max-width: 560px; width: 92%; padding: 28px 32px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); animation: modalFade 0.2s ease; max-height: 90vh; overflow-y: auto; }
+        @keyframes modalFade { from { opacity:0; transform: translateY(20px) scale(0.97); } to { opacity:1; transform: translateY(0) scale(1); } }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+        .modal-header h3 { font-size: 20px; font-weight: 600; color: #0b1e3a; }
+        .modal-close { background: none; border: none; font-size: 24px; color: #8a9bb0; cursor: pointer; padding: 0 4px; }
+        .modal-close:hover { color: #1a2b3e; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-weight: 500; font-size: 13px; color: #2a4058; margin-bottom: 4px; }
+        .form-group label .required { color: #dc2626; margin-left: 2px; }
+        .form-group label .optional { color: #8a9bb0; font-weight: 400; font-size: 12px; margin-left: 4px; }
+        .form-group input { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid #dce3ec; font-size: 14px; background: #ffffff; transition: border 0.15s; outline: none; color: #1a2b3e; }
+        .form-group input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+        .form-row { display: flex; gap: 16px; }
+        .form-row .form-group { flex: 1; }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid #eef2f6; }
+        .btn-secondary { background: #f0f4fe; border: none; color: #2a4058; padding: 10px 24px; border-radius: 30px; font-weight: 500; font-size: 14px; cursor: pointer; transition: background 0.15s; }
+        .btn-secondary:hover { background: #e4eaf5; }
+
+        .guide-modal .modal-box { max-width: 440px; text-align: center; }
+        .guide-modal .guide-icon { font-size: 48px; color: #10b981; margin-bottom: 12px; }
+        .guide-modal .guide-title { font-size: 20px; font-weight: 600; color: #0b1e3a; margin-bottom: 6px; }
+        .guide-modal .guide-desc { color: #6f829a; font-size: 14px; margin-bottom: 24px; }
+        .guide-modal .guide-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+        .guide-modal .guide-actions .btn-primary { min-width: 120px; justify-content: center; }
+        .guide-modal .guide-actions .btn-outline { min-width: 120px; justify-content: center; }
+
+        /* ===== 集团详情极简布局 ===== */
+        .view-panel { display: none; }
+        .view-panel.active { display: block; }
+        .detail-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+        .detail-header .left { display: flex; align-items: center; gap: 16px; }
+        .detail-header .left .back-link { color: #6f829a; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .detail-header .left .back-link:hover { color: #1e3a8a; }
+        .detail-header .left h2 { font-size: 22px; font-weight: 600; color: #0b1e3a; }
+        .detail-header .right { display: flex; gap: 10px; }
+
+        .detail-card { background: #ffffff; border-radius: 16px; border: 1px solid #edf2f9; padding: 24px 28px; margin-bottom: 24px; }
+        .detail-card .row { display: flex; padding: 12px 0; border-bottom: 1px solid #f4f7fc; }
+        .detail-card .row:last-of-type { border-bottom: none; }
+        .detail-card .row .label { width: 110px; flex-shrink: 0; color: #6f829a; font-weight: 500; font-size: 14px; }
+        .detail-card .row .value { flex: 1; color: #0b1e3a; font-weight: 500; font-size: 14px; }
+        .detail-card .row .value .sub { font-weight: 400; color: #6f829a; margin-left: 8px; }
+        .detail-card .row .value .change-pwd-link { color: #1e3a8a; font-weight: 400; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; margin-left: 12px; }
+        .detail-card .row .value .change-pwd-link:hover { background: #eef2ff; padding: 0 4px; border-radius: 2px; }
+        .detail-card .section-divider { height: 1px; background: #e9edf4; margin: 8px 0 12px 0; }
+        .merchant-section-title { font-size: 15px; font-weight: 600; color: #0b1e3a; margin: 12px 0 12px 0; display: flex; justify-content: space-between; align-items: center; }
+        .merchant-section-title .count { font-weight: 400; color: #6f829a; font-size: 13px; margin-left: 6px; }
+
+        /* ===== 商户详情弹窗 ===== */
+        .merchant-detail-modal .row { display: flex; padding: 10px 0; border-bottom: 1px solid #f4f7fc; }
+        .merchant-detail-modal .row:last-child { border-bottom: none; }
+        .merchant-detail-modal .row .label { width: 100px; flex-shrink: 0; color: #6f829a; font-weight: 500; font-size: 14px; }
+        .merchant-detail-modal .row .value { flex: 1; color: #0b1e3a; font-weight: 500; font-size: 14px; }
+        .merchant-detail-modal .section-divider { height: 1px; background: #e9edf4; margin: 12px 0; }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 768px) {
+            .sidebar { width: 72px; padding: 16px 8px; }
+            .logo-text, .nav-item span, .badge-count, .sidebar-footer span { display: none; }
+            .nav-item { justify-content: center; padding: 12px; }
+            .nav-item i { margin: 0; font-size: 18px; }
+            .content-wrapper { padding: 16px; }
+            .top-bar { padding: 12px 16px; }
+            .page-title { font-size: 17px; }
+            .stat-card { flex: 1 1 120px; padding: 14px 16px; }
+            .stat-card .value { font-size: 22px; }
+            .toolbar { flex-direction: column; align-items: stretch; }
+            .modal-box { padding: 20px 16px; }
+            .form-row { flex-direction: column; gap: 0; }
+            .detail-card .row { flex-direction: column; gap: 4px; }
+            .detail-card .row .label { width: auto; }
+            .guide-modal .guide-actions { flex-direction: column; align-items: stretch; }
+            .guide-modal .guide-actions .btn-primary, .guide-modal .guide-actions .btn-outline { width: 100%; }
+            .detail-header { flex-direction: column; align-items: flex-start; }
+            .detail-header .right { width: 100%; }
+            .detail-header .right .btn-primary, .detail-header .right .btn-outline { flex: 1; justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== 登录页 ===== -->
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-box">
+            <h2>运营后台</h2>
+            <div class="sub">登录以继续管理</div>
+            <form id="loginForm" onsubmit="return handleLogin()">
+                <div class="form-group"><label>账号</label><input type="text" id="loginUsername" placeholder="请输入账号" value="admin" /></div>
+                <div class="form-group"><label>密码</label><input type="password" id="loginPassword" placeholder="请输入密码" value="123456" /></div>
+                <button type="submit" class="btn-login">登 录</button>
+                <div class="error-msg" id="loginError"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== 后台应用 ===== -->
+    <div class="app-container" id="appContainer">
+
+        <!-- 左侧导航 -->
+        <aside class="sidebar">
+            <div class="logo-area"><div class="logo-icon">运</div><div class="logo-text">运营<span>后台</span></div></div>
+            <nav class="nav-menu">
+                <button class="nav-item active" data-view="groupListView" onclick="switchView('groupListView', this)">
+                    <i class="fas fa-building"></i><span>集团管理</span><span class="badge-count" id="groupCount">6</span>
+                </button>
+                <button class="nav-item" data-view="accountView" onclick="switchView('accountView', this)">
+                    <i class="fas fa-user-cog"></i><span>账号配置</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <span><i class="fas fa-user-circle"></i> 运营管理员</span>
+                <button class="logout-btn" onclick="logout()">退出</button>
+            </div>
+        </aside>
+
+        <!-- 主区域 -->
+        <div class="main-area">
+            <header class="top-bar">
+                <div class="page-title" id="currentPageTitle">集团管理</div>
+                <div class="top-bar-actions"><div class="user-badge"><i class="fas fa-user-shield"></i> 运营管理员</div></div>
+            </header>
+            <div class="content-wrapper">
+
+                <!-- ===== 集团管理视图 ===== -->
+                <div id="groupListView" class="view-panel active">
+                    <div id="groupListContainer">
+                        <div class="stat-row">
+                            <div class="stat-card"><div class="label">集团数</div><div class="value" id="totalGroups">6</div></div>
+                            <div class="stat-card"><div class="label">商户数</div><div class="value" id="totalMerchants">18</div></div>
+                        </div>
+
+                        <div class="toolbar">
+                            <div class="search-box"><i class="fas fa-search"></i><input type="text" placeholder="搜索名称 / 手机号..." id="groupSearch" oninput="filterGroups()" /></div>
+                            <div><select id="statusFilter" onchange="filterGroups()"><option value="">全部状态</option><option value="active">启用</option><option value="inactive">停用</option></select></div>
+                            <button class="btn-primary" onclick="openModal('groupModal')">新建集团</button>
+                        </div>
+
+                        <div class="table-card">
+                            <div class="table-scroll">
+                                <table>
+                                    <thead><tr><th style="width:40px;"></th><th>集团名称</th><th>联系人</th><th>手机号</th><th>商户数</th><th>状态</th><th style="width:200px;">操作</th></tr></thead>
+                                    <tbody id="groupTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px;font-size:13px;color:#8a9bb0;text-align:right;" id="groupCountFooter">共 6 个集团</div>
+                    </div>
+
+                    <!-- 集团详情容器 -->
+                    <div id="groupDetailContainer" style="display:none;"></div>
+                </div>
+
+                <!-- ===== 账号配置视图 ===== -->
+                <div id="accountView" class="view-panel">
+                    <div class="stat-row" style="margin-bottom:20px;">
+                        <div class="stat-card"><div class="label">账号总数</div><div class="value" id="totalAccounts">1</div></div>
+                    </div>
+                    <div class="toolbar">
+                        <div class="search-box"><i class="fas fa-search"></i><input type="text" placeholder="搜索账号..." id="accountSearch" oninput="renderAccounts()" /></div>
+                        <button class="btn-primary" onclick="openModal('accountModal')">新增账号</button>
+                    </div>
+                    <div class="table-card">
+                        <div class="table-scroll">
+                            <table><thead><tr><th>账号</th><th>创建时间</th><th style="width:160px;">操作</th></tr></thead><tbody id="accountTableBody"></tbody></table>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px;font-size:13px;color:#8a9bb0;text-align:right;" id="accountCountFooter">共 1 个账号</div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 模态框：新建 / 编辑集团 -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay" id="groupModal">
+        <div class="modal-box">
+            <div class="modal-header"><h3 id="groupModalTitle">新建集团</h3><button class="modal-close" onclick="closeModal('groupModal')">&times;</button></div>
+            <form id="groupForm" onsubmit="return false;">
+                <input type="hidden" id="editGroupId" value="" />
+                <div class="form-group"><label>集团名称 <span class="required">*</span></label><input type="text" placeholder="如：华丰餐饮管理有限公司" id="groupNameInput" /></div>
+                <div class="form-row">
+                    <div class="form-group"><label>集团账号（登录用） <span class="required">*</span></label><input type="text" placeholder="如：huafeng" id="groupUsernameInput" /></div>
+                    <div class="form-group"><label>集团密码 <span class="required">*</span></label><input type="password" placeholder="至少6位" id="groupPasswordInput" /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>联系人姓名 <span class="optional">(选填)</span></label><input type="text" placeholder="选填，用于后台展示" id="groupAdminInput" /></div>
+                    <div class="form-group"><label>联系人手机号 <span class="required">*</span></label><input type="text" placeholder="11位手机号" id="groupPhoneInput" /></div>
+                </div>
+                <div class="form-group"><label>备注</label><input type="text" placeholder="选填" id="groupRemarkInput" /></div>
+                <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('groupModal')">取消</button><button class="btn-primary" onclick="saveGroup()">确认保存</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 模态框：修改集团密码 -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay" id="changePasswordModal">
+        <div class="modal-box">
+            <div class="modal-header"><h3><i class="fas fa-key" style="color:#1e3a8a;margin-right:8px;"></i>修改集团密码</h3><button class="modal-close" onclick="closeModal('changePasswordModal')">&times;</button></div>
+            <form id="changePasswordForm" onsubmit="return false;">
+                <input type="hidden" id="changePasswordGroupId" value="" />
+                <div class="form-group"><label>新密码 <span class="required">*</span></label><input type="password" placeholder="至少6位" id="newPasswordInput" /></div>
+                <div class="form-group"><label>确认新密码 <span class="required">*</span></label><input type="password" placeholder="再次输入" id="confirmPasswordInput" /></div>
+                <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('changePasswordModal')">取消</button><button class="btn-primary" onclick="changePassword()">确认修改</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 模态框：新增 / 编辑商户 -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay" id="merchantModal">
+        <div class="modal-box">
+            <div class="modal-header"><h3 id="merchantModalTitle">新增商户</h3><button class="modal-close" onclick="closeModal('merchantModal')">&times;</button></div>
+            <form id="merchantForm" onsubmit="return false;">
+                <input type="hidden" id="editMerchantId" value="" />
+                <div class="form-group"><label>所属集团 <span class="required">*</span></label><select id="merchantGroupSelect"></select></div>
+                <div class="form-group"><label>商户名称 <span class="required">*</span></label><input type="text" placeholder="如：华丰酒楼" id="merchantNameInput" /></div>
+                <div class="form-row">
+                    <div class="form-group"><label>联系人姓名 <span class="optional">(选填)</span></label><input type="text" placeholder="选填" id="merchantContactInput" /></div>
+                    <div class="form-group"><label>联系人手机号 <span class="optional">(选填)</span></label><input type="text" placeholder="选填" id="merchantPhoneInput" /></div>
+                </div>
+                <div class="form-group"><label>商户识别号 <span class="required">*</span></label><input type="text" placeholder="由运营手动录入，如：MCH202607001" id="merchantCodeInput" /><div style="font-size:12px;color:#8a9bb0;margin-top:4px;"><i class="fas fa-info-circle"></i> 用于支付路由</div></div>
+                <div class="form-group"><label>商户账号（用于登录小程序）</label><div style="display:flex;gap:10px;align-items:center;"><input type="text" placeholder="留空则自动生成" id="merchantUsernameInput" style="flex:1;" /><span style="font-size:12px;color:#8a9bb0;white-space:nowrap;">自动生成</span></div></div>
+                <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('merchantModal')">取消</button><button class="btn-primary" onclick="saveMerchant()">确认保存</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 模态框：重置商户密码 -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay" id="resetPwdModal">
+        <div class="modal-box">
+            <div class="modal-header"><h3><i class="fas fa-key" style="color:#1e3a8a;margin-right:8px;"></i>重置商户密码</h3><button class="modal-close" onclick="closeModal('resetPwdModal')">&times;</button></div>
+            <div style="padding:8px 0 16px 0;font-size:14px;color:#2a4058;">重置后，商户将使用新密码登录小程序。</div>
+            <div class="form-group"><label>新密码</label><input type="text" id="newMerchantPwdInput" readonly style="background:#f4f6fa;font-family:monospace;letter-spacing:1px;" /></div>
+            <div style="font-size:13px;color:#8a9bb0;margin-top:-8px;margin-bottom:12px;">* 请复制后告知商户，此密码仅显示一次</div>
+            <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('resetPwdModal')">关闭</button><button class="btn-primary" onclick="copyMerchantPwd()"><i class="fas fa-copy"></i> 复制密码</button></div>
+            <input type="hidden" id="resetMerchantId" value="" />
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 模态框：商户详情（弹窗） -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay" id="merchantDetailModal">
+        <div class="modal-box merchant-detail-modal" style="max-width:560px;">
+            <div class="modal-header"><h3 id="merchantDetailTitle">商户详情</h3><button class="modal-close" onclick="closeMerchantDetail()">&times;</button></div>
+            <div id="merchantDetailContent"></div>
+            <div class="modal-footer"><button class="btn-secondary" onclick="closeMerchantDetail()">关闭</button></div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 模态框：新增 / 编辑运营后台账号 -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay" id="accountModal">
+        <div class="modal-box">
+            <div class="modal-header"><h3 id="accountModalTitle">新增账号</h3><button class="modal-close" onclick="closeModal('accountModal')">&times;</button></div>
+            <form id="accountForm" onsubmit="return false;">
+                <input type="hidden" id="editAccountId" value="" />
+                <div class="form-group"><label>账号 <span class="required">*</span></label><input type="text" placeholder="请输入账号" id="accountUsernameInput" /></div>
+                <div class="form-group"><label>密码 <span class="required">*</span></label><input type="password" placeholder="至少6位" id="accountPasswordInput" /></div>
+                <div class="modal-footer"><button class="btn-secondary" onclick="closeModal('accountModal')">取消</button><button class="btn-primary" onclick="saveAccount()">确认保存</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 模态框：新建集团成功引导 -->
+    <!-- ============================================================ -->
+    <div class="modal-overlay guide-modal" id="successGuideModal">
+        <div class="modal-box">
+            <div class="guide-icon"><i class="fas fa-check-circle"></i></div>
+            <div class="guide-title" id="guideTitle">集团创建成功！</div>
+            <div class="guide-desc" id="guideDesc">集团“华丰餐饮”已创建，可以继续添加下属商户</div>
+            <div class="guide-actions">
+                <button class="btn-primary" onclick="guideAddMerchant()"><i class="fas fa-store"></i> 继续添加商户</button>
+                <button class="btn-outline" onclick="guideBackToList()">返回集团列表</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ============================================================ -->
+    <!-- JavaScript -->
+    <!-- ============================================================ -->
+    <script>
+        // =====================================================
+        // 1. 登录逻辑
+        // =====================================================
+        function handleLogin() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            const errorEl = document.getElementById('loginError');
+            const accounts = JSON.parse(localStorage.getItem('accounts')) || [{ id: 1, username: 'admin', password: '123456', created: new Date().toLocaleString() }];
+            const found = accounts.find(acc => acc.username === username && acc.password === password);
+            if (found) {
+                localStorage.setItem('isLoggedIn', 'true');
+                localStorage.setItem('currentUser', username);
+                errorEl.textContent = '';
+                showApp();
+                return false;
+            } else {
+                errorEl.textContent = '账号或密码错误，请重试';
+                return false;
+            }
+        }
+
+        function checkLogin() {
+            if (localStorage.getItem('isLoggedIn') === 'true') showApp();
+            else {
+                document.getElementById('loginOverlay').classList.remove('hidden');
+                document.getElementById('appContainer').classList.remove('show');
+            }
+        }
+
+        function showApp() {
+            document.getElementById('loginOverlay').classList.add('hidden');
+            document.getElementById('appContainer').classList.add('show');
+            initData();
+            renderGroups(groups);
+            renderAccounts();
+            switchView('groupListView', document.querySelector('.nav-item[data-view="groupListView"]'));
+        }
+
+        function logout() {
+            localStorage.removeItem('isLoggedIn');
+            localStorage.removeItem('currentUser');
+            document.getElementById('loginOverlay').classList.remove('hidden');
+            document.getElementById('appContainer').classList.remove('show');
+            document.getElementById('loginError').textContent = '';
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('loginForm').addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); handleLogin(); } });
+            checkLogin();
+        });
+
+        // =====================================================
+        // 2. 运营后台账号管理
+        // =====================================================
+        function initAccounts() {
+            if (!localStorage.getItem('accounts')) {
+                localStorage.setItem('accounts', JSON.stringify([{ id: 1, username: 'admin', password: '123456', created: new Date().toLocaleString() }]));
+            }
+        }
+        function getAccounts() { return JSON.parse(localStorage.getItem('accounts')) || []; }
+        function saveAccounts(accounts) { localStorage.setItem('accounts', JSON.stringify(accounts)); }
+
+        // =====================================================
+        // 3. 集团数据（含商户）
+        // =====================================================
+        let groups = [{
+            id: 1, name: '华丰餐饮', username: 'huafeng', admin: '王总', phone: '139****8888', password: '123456', remark: '连锁餐饮集团', status: 'active',
+            merchants: [
+                { id: 101, name: '华丰酒楼', contact: '张经理', phone: '138****1234', code: 'MCH202607001', accountConfigured: true, status: 'active' },
+                { id: 102, name: '华丰面馆', contact: '李店长', phone: '138****5678', code: 'MCH202607002', accountConfigured: true, status: 'active' },
+                { id: 103, name: '华丰火锅', contact: '王主管', phone: '139****9012', code: 'MCH202607003', accountConfigured: false, status: 'active' }
+            ]
+        }, {
+            id: 2, name: '云海酒店', username: 'yunhai', admin: '李经理', phone: '138****6666', password: '654321', remark: '高端酒店管理', status: 'active',
+            merchants: [
+                { id: 201, name: '云海西餐厅', contact: '赵厨师', phone: '137****3456', code: 'MCH202607004', accountConfigured: true, status: 'active' },
+                { id: 202, name: '云海咖啡厅', contact: '孙店长', phone: '136****7890', code: 'MCH202607005', accountConfigured: true, status: 'inactive' }
+            ]
+        }, {
+            id: 3, name: '鲜果坊', username: 'xianguo', admin: '陈店长', phone: '137****5555', password: '111111', remark: '水果连锁', status: 'active',
+            merchants: [
+                { id: 301, name: '鲜果坊旗舰店', contact: '陈店长', phone: '134****6789', code: 'MCH202607006', accountConfigured: true, status: 'active' }
+            ]
+        }, {
+            id: 4, name: '悦读文化', username: 'yuedu', admin: '赵总', phone: '136****3333', password: '222222', remark: '', status: 'inactive',
+            merchants: [
+                { id: 401, name: '悦读书店', contact: '赵总', phone: '132****4567', code: 'MCH202607007', accountConfigured: false, status: 'active' }
+            ]
+        }, {
+            id: 5, name: '好邻居超市', username: 'haolinju', admin: '刘店长', phone: '135****2222', password: '333333', remark: '社区超市', status: 'active',
+            merchants: [
+                { id: 501, name: '好邻居超市总店', contact: '刘店长', phone: '131****8901', code: 'MCH202607008', accountConfigured: true, status: 'active' },
+                { id: 502, name: '好邻居便利店', contact: '吴店长', phone: '130****2345', code: 'MCH202607010', accountConfigured: false, status: 'active' }
+            ]
+        }, {
+            id: 6, name: '星程科技', username: 'xingcheng', admin: '周总', phone: '132****1111', password: '444444', remark: '科技公司', status: 'active',
+            merchants: [
+                { id: 601, name: '星程软件', contact: '周总', phone: '129****6789', code: 'MCH202607009', accountConfigured: true, status: 'active' }
+            ]
+        }];
+
+        let nextMerchantId = 700;
+        let expandedGroups = new Set();
+        let currentDetailGroupId = null;
+        let _pendingGuideGroupId = null;
+        let merchants = [];
+
+        function buildMerchantList() {
+            merchants = [];
+            groups.forEach(g => {
+                (g.merchants || []).forEach(m => {
+                    merchants.push({ ...m, groupId: g.id, groupName: g.name });
+                });
+            });
+        }
+        buildMerchantList();
+
+        // =====================================================
+        // 4. 视图切换
+        // =====================================================
+        function switchView(viewId, btn) {
+            document.querySelectorAll('.view-panel').forEach(el => el.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            const titles = { groupListView: '集团管理', accountView: '账号配置' };
+            document.getElementById('currentPageTitle').textContent = titles[viewId] || '管理';
+            if (viewId === 'accountView') renderAccounts();
+            if (viewId === 'groupListView') {
+                if (document.getElementById('groupDetailContainer').style.display !== 'none') closeGroupDetail();
+                else filterGroups();
+            }
+        }
+
+        // =====================================================
+        // 5. 集团管理（含展开商户列表）
+        // =====================================================
+        function renderGroups(data) {
+            if (!data) data = groups;
+            const tbody = document.getElementById('groupTableBody');
+            let html = '';
+            data.forEach((g) => {
+                const isExpanded = expandedGroups.has(g.id);
+                const merchantCount = g.merchants ? g.merchants.length : 0;
+                const statusClass = g.status === 'active' ? 'active' : 'inactive';
+                const statusText = g.status === 'active' ? '启用' : '停用';
+                const displayName = g.admin || g.phone || '—';
+                const displayPhone = g.phone ? g.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '—';
+                html += `
+                    <tr class="group-row" data-group-id="${g.id}">
+                        <td><button class="expand-btn ${isExpanded ? 'expanded' : ''}" onclick="toggleExpand(${g.id})">${isExpanded ? '▼' : '▶'}</button></td>
+                        <td><strong>${g.name}</strong></td>
+                        <td>${displayName}</td>
+                        <td>${displayPhone}</td>
+                        <td>${merchantCount}</td>
+                        <td><span class="status-badge ${statusClass}"><span class="dot"></span>${statusText}</span></td>
+                        <td>
+                            <div class="action-group">
+                                <button class="btn-text" onclick="openGroupDetailInline(${g.id})">详情</button>
+                                <button class="btn-text" onclick="editGroup(${g.id})">编辑</button>
+                                <button class="btn-text ${g.status === 'active' ? 'danger' : ''}" onclick="toggleGroup(${g.id})">${g.status === 'active' ? '停用' : '启用'}</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                if (isExpanded) {
+                    const merchants = g.merchants || [];
+                    let merchantRows = '';
+                    if (merchants.length === 0) {
+                        merchantRows = `<tr class="empty-row"><td colspan="7">暂无下属商户</td></tr>`;
+                    } else {
+                        merchants.forEach(m => {
+                            const accStatus = m.accountConfigured ? '已配置' : '未配置';
+                            const accClass = m.accountConfigured ? 'configured' : 'not-configured';
+                            const mStatusClass = m.status === 'active' ? 'active' : 'inactive';
+                            const mStatusText = m.status === 'active' ? '启用' : '停用';
+                            const mPhone = m.phone ? m.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '—';
+                            merchantRows += `
+                                <tr>
+                                    <td><strong>${m.name}</strong></td>
+                                    <td>${m.contact || '—'}</td>
+                                    <td>${mPhone}</td>
+                                    <td><code style="background:#f4f6fa;padding:2px 8px;border-radius:4px;font-size:12px;">${m.code}</code></td>
+                                    <td><span class="status-badge ${accClass}"><span class="dot"></span>${accStatus}</span></td>
+                                    <td><span class="status-badge ${mStatusClass}"><span class="dot"></span>${mStatusText}</span></td>
+                                    <td>
+                                        <div class="action-group">
+                                            <button class="btn-text small" onclick="openMerchantDetail(${m.id})">详情</button>
+                                            <button class="btn-text small" onclick="editMerchantFromList(${g.id}, ${m.id})">编辑</button>
+                                            <button class="btn-text small ${m.status === 'active' ? 'danger' : ''}" onclick="toggleMerchant(${m.id})">${m.status === 'active' ? '停用' : '启用'}</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+                    }
+                    html += `
+                        <tr class="child-row" data-group-id="${g.id}">
+                            <td colspan="7">
+                                <div class="child-content">
+                                    <div class="merchant-header">
+                                        <div class="title">下属商户 <span>（${merchants.length} 个）</span></div>
+                                        <button class="btn-primary btn-sm" onclick="openMerchantModalFromList(${g.id})">添加商户</button>
+                                    </div>
+                                    <table class="merchant-sub-table">
+                                        <thead><tr><th>商户名称</th><th>联系人</th><th>手机号</th><th>商户识别号</th><th>账号状态</th><th>商户状态</th><th style="width:180px;">操作</th></tr></thead>
+                                        <tbody>${merchantRows}</tbody>
+                                    </table>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }
+            });
+            tbody.innerHTML = html;
+            document.getElementById('groupCount').textContent = data.length;
+            document.getElementById('totalGroups').textContent = groups.length;
+            let totalM = 0;
+            groups.forEach(g => totalM += (g.merchants ? g.merchants.length : 0));
+            document.getElementById('totalMerchants').textContent = totalM;
+            document.getElementById('groupCountFooter').textContent = `共 ${data.length} 个集团`;
+        }
+
+        // ===== 核心修改：一次只展开一个集团 =====
+        function toggleExpand(id) {
+            if (expandedGroups.has(id)) {
+                // 如果当前集团已展开，则收起它
+                expandedGroups.delete(id);
+            } else {
+                // 否则清空所有展开，只展开当前集团
+                expandedGroups.clear();
+                expandedGroups.add(id);
+            }
+            filterGroups();
+        }
+
+        function filterGroups() {
+            const kw = document.getElementById('groupSearch').value.trim().toLowerCase();
+            const status = document.getElementById('statusFilter').value;
+            let filtered = groups.filter(g => {
+                const matchName = g.name.toLowerCase().includes(kw);
+                const matchMerchant = g.merchants.some(m => m.name.toLowerCase().includes(kw) || (m.phone && m.phone.includes(kw)));
+                return matchName || matchMerchant;
+            });
+            if (status) filtered = filtered.filter(g => g.status === status);
+            renderGroups(filtered);
+        }
+
+        function toggleGroup(id) {
+            const g = groups.find(item => item.id === id);
+            if (g) {
+                g.status = g.status === 'active' ? 'inactive' : 'active';
+                if (currentDetailGroupId === id) {
+                    const gDetail = groups.find(item => item.id === currentDetailGroupId);
+                    if (gDetail) renderGroupDetailInline(gDetail);
+                }
+                filterGroups();
+            }
+        }
+
+        // ---- 集团详情 ----
+        function openGroupDetailInline(id) {
+            const g = groups.find(item => item.id === id);
+            if (!g) return;
+            currentDetailGroupId = g.id;
+            document.getElementById('groupListContainer').style.display = 'none';
+            const container = document.getElementById('groupDetailContainer');
+            container.style.display = 'block';
+            renderGroupDetailInline(g);
+        }
+
+        function renderGroupDetailInline(g) {
+            const container = document.getElementById('groupDetailContainer');
+            const statusClass = g.status === 'active' ? 'active' : 'inactive';
+            const statusText = g.status === 'active' ? '启用' : '停用';
+            const displayName = g.admin || g.phone || '—';
+            const displayPhone = g.phone ? g.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '—';
+            let html = `
+                <div class="detail-header">
+                    <div class="left">
+                        <span class="back-link" onclick="closeGroupDetail()"><i class="fas fa-arrow-left"></i> 返回列表</span>
+                        <h2>${g.name}</h2>
+                    </div>
+                    <div class="right">
+                        <button class="btn-primary btn-sm" onclick="editGroup(${g.id})"><i class="fas fa-edit"></i> 编辑</button>
+                    </div>
+                </div>
+                <div class="detail-card">
+                    <div class="row"><span class="label">集团名称</span><span class="value">${g.name}</span></div>
+                    <div class="row"><span class="label">状　　态</span><span class="value"><span class="status-badge ${statusClass}"><span class="dot"></span>${statusText}</span></span></div>
+                    <div class="row"><span class="label">备　　注</span><span class="value">${g.remark || '—'}</span></div>
+                    <div class="section-divider"></div>
+                    <div class="row"><span class="label">集团账号</span><span class="value">${g.username}</span></div>
+                    <div class="row"><span class="label">联 系 人</span><span class="value">${displayName}</span></div>
+                    <div class="row"><span class="label">手机号</span><span class="value">${displayPhone}</span></div>
+                    <div class="row"><span class="label">密　　码</span><span class="value">•••••• <span class="change-pwd-link" onclick="openChangePasswordModal(${g.id})">修改</span></span></div>
+                    <div class="section-divider"></div>
+                    <div class="merchant-section-title">
+                        <span>下属商户 <span class="count">（${g.merchants ? g.merchants.length : 0} 个）</span></span>
+                        <button class="btn-primary btn-sm" onclick="openMerchantModalFromDetailInline()">添加商户</button>
+                    </div>
+            `;
+            const merchants = g.merchants || [];
+            if (merchants.length === 0) {
+                html += `<div style="padding:12px 0 4px 0;color:#8a9bb0;font-size:14px;">暂无下属商户</div>`;
+            } else {
+                html += `
+                    <div style="margin-top:8px;">
+                        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                            <thead><tr style="border-bottom:1px solid #f0f4fa;">
+                                <th style="text-align:left;padding:8px 4px 8px 0;font-weight:500;color:#3f5268;">商户名称</th>
+                                <th style="text-align:left;padding:8px 4px;font-weight:500;color:#3f5268;">联系人</th>
+                                <th style="text-align:left;padding:8px 4px;font-weight:500;color:#3f5268;">手机号</th>
+                                <th style="text-align:left;padding:8px 4px;font-weight:500;color:#3f5268;">商户识别号</th>
+                                <th style="text-align:left;padding:8px 4px;font-weight:500;color:#3f5268;">商户状态</th>
+                                <th style="text-align:left;padding:8px 0 8px 4px;font-weight:500;color:#3f5268;width:180px;">操作</th>
+                            </tr></thead>
+                            <tbody>
+                `;
+                merchants.forEach(m => {
+                    const mStatusClass = m.status === 'active' ? 'active' : 'inactive';
+                    const mStatusText = m.status === 'active' ? '启用' : '停用';
+                    const mPhone = m.phone ? m.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '—';
+                    html += `
+                        <tr style="border-bottom:1px solid #f4f7fc;">
+                            <td style="padding:8px 4px 8px 0;"><strong>${m.name}</strong></td>
+                            <td style="padding:8px 4px;">${m.contact || '—'}</td>
+                            <td style="padding:8px 4px;">${mPhone}</td>
+                            <td style="padding:8px 4px;"><code style="background:#f4f6fa;padding:2px 8px;border-radius:4px;font-size:12px;">${m.code}</code></td>
+                            <td style="padding:8px 4px;"><span class="status-badge ${mStatusClass}"><span class="dot"></span>${mStatusText}</span></td>
+                            <td style="padding:8px 0 8px 4px;">
+                                <div class="action-group">
+                                    <button class="btn-text small" onclick="openMerchantDetail(${m.id})">详情</button>
+                                    <button class="btn-text small" onclick="editMerchantFromDetailInline(${m.id})">编辑</button>
+                                    <button class="btn-text small ${m.status === 'active' ? 'danger' : ''}" onclick="toggleMerchant(${m.id})">${m.status === 'active' ? '停用' : '启用'}</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+                html += `</tbody></table></div>`;
+            }
+            html += `</div>`;
+            container.innerHTML = html;
+            container.dataset.groupId = g.id;
+        }
+
+        function closeGroupDetail() {
+            document.getElementById('groupListContainer').style.display = 'block';
+            document.getElementById('groupDetailContainer').style.display = 'none';
+            currentDetailGroupId = null;
+            filterGroups();
+        }
+
+        // ---- 编辑集团 ----
+        function editGroup(id) {
+            const g = groups.find(item => item.id === id);
+            if (!g) return;
+            document.getElementById('editGroupId').value = g.id;
+            document.getElementById('groupNameInput').value = g.name;
+            document.getElementById('groupUsernameInput').value = g.username || '';
+            document.getElementById('groupAdminInput').value = g.admin || '';
+            document.getElementById('groupPhoneInput').value = g.phone;
+            document.getElementById('groupPasswordInput').value = g.password || '';
+            document.getElementById('groupRemarkInput').value = g.remark || '';
+            document.getElementById('groupModalTitle').textContent = '编辑集团';
+            openModal('groupModal');
+        }
+
+        function saveGroup() {
+            const id = document.getElementById('editGroupId').value;
+            const name = document.getElementById('groupNameInput').value.trim();
+            const username = document.getElementById('groupUsernameInput').value.trim();
+            const admin = document.getElementById('groupAdminInput').value.trim();
+            const phone = document.getElementById('groupPhoneInput').value.trim();
+            const password = document.getElementById('groupPasswordInput').value.trim();
+            const remark = document.getElementById('groupRemarkInput').value.trim();
+            if (!name || !username || !phone || !password) { alert('请完整填写所有必填项'); return; }
+            if (!/^\d{11}$/.test(phone.replace(/\*/g,'0'))) { alert('请填写正确的11位手机号'); return; }
+            if (password.length < 6) { alert('密码至少6位'); return; }
+            const duplicate = groups.some(g => g.username === username && g.id !== parseInt(id));
+            if (duplicate) { alert('该集团账号已被使用，请换一个'); return; }
+            if (id) {
+                const g = groups.find(item => item.id === parseInt(id));
+                if (g) { g.name = name; g.username = username; g.admin = admin; g.phone = phone; g.password = password; g.remark = remark; }
+                alert('✅ 集团信息已更新！');
+                closeModal('groupModal');
+                filterGroups();
+                if (currentDetailGroupId === parseInt(id)) {
+                    const gDetail = groups.find(item => item.id === currentDetailGroupId);
+                    if (gDetail) renderGroupDetailInline(gDetail);
+                }
+            } else {
+                const newGroup = { id: Date.now(), name, username, admin, phone, password, remark, status: 'active', merchants: [] };
+                groups.push(newGroup);
+                closeModal('groupModal');
+                filterGroups();
+                _pendingGuideGroupId = newGroup.id;
+                document.getElementById('guideTitle').textContent = '🎉 集团创建成功！';
+                document.getElementById('guideDesc').textContent = `集团“${name}”已创建，可以继续添加下属商户`;
+                openModal('successGuideModal');
+            }
+        }
+
+        // ---- 修改集团密码 ----
+        function openChangePasswordModal(groupId) {
+            document.getElementById('changePasswordGroupId').value = groupId;
+            document.getElementById('newPasswordInput').value = '';
+            document.getElementById('confirmPasswordInput').value = '';
+            openModal('changePasswordModal');
+        }
+        function changePassword() {
+            const groupId = parseInt(document.getElementById('changePasswordGroupId').value);
+            const newPwd = document.getElementById('newPasswordInput').value.trim();
+            const confirmPwd = document.getElementById('confirmPasswordInput').value.trim();
+            if (!newPwd || newPwd.length < 6) { alert('新密码至少6位'); return; }
+            if (newPwd !== confirmPwd) { alert('两次密码不一致'); return; }
+            const g = groups.find(item => item.id === groupId);
+            if (g) {
+                g.password = newPwd;
+                alert('✅ 密码修改成功！');
+                closeModal('changePasswordModal');
+                if (currentDetailGroupId === groupId) renderGroupDetailInline(g);
+            }
+        }
+
+        // ---- 成功引导 ----
+        function guideAddMerchant() {
+            const groupId = _pendingGuideGroupId;
+            if (!groupId) { closeModal('successGuideModal'); return; }
+            closeModal('successGuideModal');
+            openGroupDetailInline(groupId);
+            setTimeout(() => { openMerchantModalFromDetailInline(); }, 150);
+        }
+        function guideBackToList() {
+            _pendingGuideGroupId = null;
+            closeModal('successGuideModal');
+            if (document.getElementById('groupDetailContainer').style.display !== 'none') closeGroupDetail();
+            else filterGroups();
+        }
+
+        // =====================================================
+        // 6. 商户管理（新增、编辑、详情弹窗、重置密码、状态切换）
+        // =====================================================
+        function openMerchantDetail(id) {
+            const m = merchants.find(item => item.id === id);
+            if (!m) return;
+            const modal = document.getElementById('merchantDetailModal');
+            const content = document.getElementById('merchantDetailContent');
+            const statusClass = m.status === 'active' ? 'active' : 'inactive';
+            const statusText = m.status === 'active' ? '启用' : '停用';
+            const accClass = m.accountConfigured ? 'configured' : 'not-configured';
+            const accText = m.accountConfigured ? '已配置' : '未配置';
+            const displayPhone = m.phone ? m.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '—';
+            content.innerHTML = `
+                <div class="row"><span class="label">商户名称</span><span class="value">${m.name}</span></div>
+                <div class="row"><span class="label">所属集团</span><span class="value">${m.groupName || '—'}</span></div>
+                <div class="row"><span class="label">联系人</span><span class="value">${m.contact || '—'}</span></div>
+                <div class="row"><span class="label">手机号</span><span class="value">${displayPhone}</span></div>
+                <div class="row"><span class="label">商户识别号</span><span class="value"><code style="background:#f4f6fa;padding:2px 10px;border-radius:4px;">${m.code}</code></span></div>
+                <div class="row"><span class="label">商户状态</span><span class="value"><span class="status-badge ${statusClass}"><span class="dot"></span>${statusText}</span></span></div>
+                <div class="section-divider"></div>
+                <div class="row"><span class="label">账号状态</span><span class="value"><span class="status-badge ${accClass}"><span class="dot"></span>${accText}</span></span></div>
+                <div class="row">
+                    <span class="label">登录密码</span>
+                    <span class="value">
+                        ${m.accountConfigured ? '••••••' : '未设置'}
+                        <button class="btn-primary btn-sm" onclick="resetMerchantPassword(${m.id})" style="margin-left:12px;">重置密码</button>
+                    </span>
+                </div>
+                <div class="row" style="border-bottom:none;padding-top:16px;">
+                    <span class="label">操作</span>
+                    <span class="value">
+                        <button class="btn-text" onclick="editMerchant(${m.id}); closeMerchantDetail();">编辑</button>
+                        <button class="btn-text ${m.status === 'active' ? 'danger' : ''}" onclick="toggleMerchant(${m.id}); closeMerchantDetail();">${m.status === 'active' ? '停用' : '启用'}</button>
+                    </span>
+                </div>
+            `;
+            document.getElementById('merchantDetailTitle').textContent = `商户详情 · ${m.name}`;
+            openModal('merchantDetailModal');
+        }
+
+        function closeMerchantDetail() {
+            closeModal('merchantDetailModal');
+        }
+
+        // 切换商户状态（二次确认）
+        function toggleMerchant(id) {
+            const m = merchants.find(item => item.id === id);
+            if (!m) return;
+            const newStatus = m.status === 'active' ? 'inactive' : 'active';
+            if (!confirm(`确定要${newStatus === 'inactive' ? '停用' : '启用'}商户“${m.name}”吗？`)) return;
+            m.status = newStatus;
+            groups.forEach(g => {
+                const mm = g.merchants.find(item => item.id === id);
+                if (mm) mm.status = newStatus;
+            });
+            // 刷新所有视图
+            filterGroups();
+            if (document.getElementById('merchantDetailModal').classList.contains('open')) {
+                openMerchantDetail(id);
+            }
+            if (currentDetailGroupId) {
+                const gDetail = groups.find(item => item.id === currentDetailGroupId);
+                if (gDetail) renderGroupDetailInline(gDetail);
+            }
+        }
+
+        function resetMerchantPassword(id) {
+            const m = merchants.find(item => item.id === id);
+            if (!m) return;
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let pwd = '';
+            for (let i = 0; i < 8; i++) pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+            document.getElementById('newMerchantPwdInput').value = pwd;
+            document.getElementById('resetMerchantId').value = id;
+            const modal = document.getElementById('resetPwdModal');
+            modal.classList.add('higher-z');
+            openModal('resetPwdModal');
+            if (!m.accountConfigured) {
+                m.accountConfigured = true;
+                groups.forEach(g => {
+                    const mm = g.merchants.find(item => item.id === id);
+                    if (mm) mm.accountConfigured = true;
+                });
+                filterGroups();
+                if (document.getElementById('merchantDetailModal').classList.contains('open')) {
+                    openMerchantDetail(id);
+                }
+            }
+        }
+        function copyMerchantPwd() {
+            const pwd = document.getElementById('newMerchantPwdInput').value;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(pwd).then(() => alert('✅ 密码已复制到剪贴板')).catch(() => { prompt('请手动复制密码：', pwd); });
+            } else {
+                prompt('请手动复制密码：', pwd);
+            }
+        }
+
+        function editMerchant(id) {
+            const m = merchants.find(item => item.id === id);
+            if (!m) return;
+            document.getElementById('editMerchantId').value = m.id;
+            document.getElementById('merchantGroupSelect').value = m.groupId || '';
+            document.getElementById('merchantNameInput').value = m.name;
+            document.getElementById('merchantContactInput').value = m.contact || '';
+            document.getElementById('merchantPhoneInput').value = m.phone || '';
+            document.getElementById('merchantCodeInput').value = m.code;
+            document.getElementById('merchantUsernameInput').value = '';
+            document.getElementById('merchantModalTitle').textContent = '编辑商户';
+            document.getElementById('merchantGroupSelect').disabled = true;
+            populateGroupSelect();
+            openModal('merchantModal');
+        }
+
+        function editMerchantFromList(groupId, merchantId) {
+            const g = groups.find(item => item.id === groupId);
+            if (!g) return;
+            const m = g.merchants.find(item => item.id === merchantId);
+            if (!m) return;
+            editMerchant(m.id);
+        }
+
+        function editMerchantFromDetailInline(merchantId) {
+            editMerchant(merchantId);
+        }
+
+        function openMerchantModalFromList(groupId) {
+            document.getElementById('editMerchantId').value = '';
+            document.getElementById('merchantGroupSelect').value = groupId || '';
+            document.getElementById('merchantGroupSelect').disabled = false;
+            document.getElementById('merchantNameInput').value = '';
+            document.getElementById('merchantContactInput').value = '';
+            document.getElementById('merchantPhoneInput').value = '';
+            document.getElementById('merchantCodeInput').value = '';
+            document.getElementById('merchantUsernameInput').value = '';
+            document.getElementById('merchantModalTitle').textContent = '新增商户';
+            populateGroupSelect();
+            openModal('merchantModal');
+        }
+
+        function openMerchantModalFromDetailInline() {
+            const container = document.getElementById('groupDetailContainer');
+            const groupId = parseInt(container.dataset.groupId);
+            if (!groupId) { alert('请先打开集团详情'); return; }
+            openMerchantModalFromList(groupId);
+        }
+
+        function populateGroupSelect() {
+            const sel = document.getElementById('merchantGroupSelect');
+            const currentVal = sel.value;
+            sel.innerHTML = groups.filter(g => g.status === 'active').map(g =>
+                `<option value="${g.id}">${g.name}</option>`
+            ).join('');
+            if (currentVal) sel.value = currentVal;
+        }
+
+        function saveMerchant() {
+            const editId = document.getElementById('editMerchantId').value;
+            const groupId = parseInt(document.getElementById('merchantGroupSelect').value);
+            const name = document.getElementById('merchantNameInput').value.trim();
+            const contact = document.getElementById('merchantContactInput').value.trim();
+            const phone = document.getElementById('merchantPhoneInput').value.trim();
+            const code = document.getElementById('merchantCodeInput').value.trim();
+            const username = document.getElementById('merchantUsernameInput').value.trim();
+            if (!name) { alert('商户名称是必填的'); return; }
+            if (!code) { alert('商户识别号是必填的'); return; }
+            if (phone && !/^\d{11}$/.test(phone.replace(/\*/g,'0'))) { alert('请填写正确的11位手机号'); return; }
+            const group = groups.find(g => g.id === groupId);
+            if (!group) { alert('请选择所属集团'); return; }
+
+            if (editId) {
+                const m = merchants.find(item => item.id === parseInt(editId));
+                if (m) {
+                    m.name = name; m.contact = contact; m.phone = phone; m.code = code;
+                    groups.forEach(g => {
+                        const mm = g.merchants.find(item => item.id === parseInt(editId));
+                        if (mm) { mm.name = name; mm.contact = contact; mm.phone = phone; mm.code = code; }
+                    });
+                    if (username && username.length > 0) {
+                        m.accountConfigured = true;
+                        groups.forEach(g => {
+                            const mm = g.merchants.find(item => item.id === parseInt(editId));
+                            if (mm) mm.accountConfigured = true;
+                        });
+                    }
+                }
+                alert('✅ 商户信息已更新！');
+            } else {
+                const newMerchant = {
+                    id: nextMerchantId++,
+                    name, contact, phone, code,
+                    accountConfigured: !!username,
+                    status: 'active'
+                };
+                group.merchants.push(newMerchant);
+                merchants.push({ ...newMerchant, groupId: group.id, groupName: group.name });
+                alert('✅ 商户添加成功！');
+            }
+            closeModal('merchantModal');
+            document.getElementById('merchantGroupSelect').disabled = false;
+            buildMerchantList();
+            filterGroups();
+            if (document.getElementById('merchantDetailModal').classList.contains('open')) {
+                closeMerchantDetail();
+            }
+            if (currentDetailGroupId) {
+                const gDetail = groups.find(item => item.id === currentDetailGroupId);
+                if (gDetail) renderGroupDetailInline(gDetail);
+            }
+        }
+
+        // =====================================================
+        // 7. 运营后台账号配置
+        // =====================================================
+        function initData() {
+            initAccounts();
+            buildMerchantList();
+            populateGroupSelect();
+        }
+
+        function renderAccounts() {
+            const accounts = getAccounts();
+            const keyword = document.getElementById('accountSearch').value.toLowerCase();
+            const filtered = accounts.filter(acc => acc.username.includes(keyword));
+            const tbody = document.getElementById('accountTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;color:#8a9bb0;padding:30px 0;">暂无账号</td></tr>`;
+            } else {
+                let html = '';
+                filtered.forEach(acc => {
+                    html += `<tr><td><strong>${acc.username}</strong></td><td>${acc.created || '—'}</td><td><div class="action-group"><button class="btn-text" onclick="editAccount(${acc.id})">编辑</button><button class="btn-text danger" onclick="deleteAccount(${acc.id})">删除</button></div></td></tr>`;
+                });
+                tbody.innerHTML = html;
+            }
+            document.getElementById('totalAccounts').textContent = accounts.length;
+            document.getElementById('accountCountFooter').textContent = `共 ${accounts.length} 个账号`;
+        }
+
+        function editAccount(id) {
+            const accounts = getAccounts();
+            const acc = accounts.find(a => a.id === id);
+            if (!acc) return;
+            document.getElementById('editAccountId').value = acc.id;
+            document.getElementById('accountUsernameInput').value = acc.username;
+            document.getElementById('accountPasswordInput').value = acc.password;
+            document.getElementById('accountModalTitle').textContent = '编辑账号';
+            openModal('accountModal');
+        }
+        function deleteAccount(id) {
+            if (!confirm('确定删除该账号吗？')) return;
+            let accounts = getAccounts();
+            const acc = accounts.find(a => a.id === id);
+            if (acc && acc.username === 'admin') { alert('不能删除 admin 账号'); return; }
+            accounts = accounts.filter(a => a.id !== id);
+            saveAccounts(accounts);
+            renderAccounts();
+            alert('✅ 账号已删除');
+        }
+        function saveAccount() {
+            const id = document.getElementById('editAccountId').value;
+            const username = document.getElementById('accountUsernameInput').value.trim();
+            const password = document.getElementById('accountPasswordInput').value.trim();
+            if (!username || !password) { alert('请完整填写账号和密码'); return; }
+            if (password.length < 6) { alert('密码至少6位'); return; }
+            let accounts = getAccounts();
+            if (id) {
+                const existing = accounts.find(a => a.id === parseInt(id));
+                if (existing) {
+                    if (existing.username !== username && accounts.some(a => a.username === username && a.id !== parseInt(id))) {
+                        alert('该账号已存在'); return;
+                    }
+                    existing.username = username; existing.password = password;
+                }
+                alert('✅ 账号已更新！');
+            } else {
+                if (accounts.some(a => a.username === username)) { alert('该账号已存在'); return; }
+                accounts.push({ id: Date.now(), username, password, created: new Date().toLocaleString() });
+                alert('✅ 账号创建成功！');
+            }
+            saveAccounts(accounts);
+            closeModal('accountModal');
+            renderAccounts();
+        }
+
+        // =====================================================
+        // 8. 模态框通用
+        // =====================================================
+        function openModal(id) { document.getElementById(id).classList.add('open'); }
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+            if (id === 'groupModal') {
+                document.getElementById('editGroupId').value = '';
+                document.getElementById('groupNameInput').value = '';
+                document.getElementById('groupUsernameInput').value = '';
+                document.getElementById('groupAdminInput').value = '';
+                document.getElementById('groupPhoneInput').value = '';
+                document.getElementById('groupPasswordInput').value = '';
+                document.getElementById('groupRemarkInput').value = '';
+                document.getElementById('groupModalTitle').textContent = '新建集团';
+            }
+            if (id === 'merchantModal') {
+                document.getElementById('editMerchantId').value = '';
+                document.getElementById('merchantNameInput').value = '';
+                document.getElementById('merchantContactInput').value = '';
+                document.getElementById('merchantPhoneInput').value = '';
+                document.getElementById('merchantCodeInput').value = '';
+                document.getElementById('merchantUsernameInput').value = '';
+                document.getElementById('merchantModalTitle').textContent = '新增商户';
+                document.getElementById('merchantGroupSelect').disabled = false;
+            }
+            if (id === 'accountModal') {
+                document.getElementById('editAccountId').value = '';
+                document.getElementById('accountUsernameInput').value = '';
+                document.getElementById('accountPasswordInput').value = '';
+                document.getElementById('accountModalTitle').textContent = '新增账号';
+            }
+            if (id === 'changePasswordModal') {
+                document.getElementById('changePasswordGroupId').value = '';
+                document.getElementById('newPasswordInput').value = '';
+                document.getElementById('confirmPasswordInput').value = '';
+            }
+            if (id === 'resetPwdModal') {
+                document.getElementById('resetMerchantId').value = '';
+                document.getElementById('newMerchantPwdInput').value = '';
+                document.getElementById(id).classList.remove('higher-z');
+            }
+            if (id === 'successGuideModal') { _pendingGuideGroupId = null; }
+            if (id === 'merchantDetailModal') {
+                document.getElementById('merchantDetailContent').innerHTML = '';
+            }
+        }
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) closeModal(this.id);
+            });
+        });
+
+        // =====================================================
+        // 9. 启动
+        // =====================================================
+        console.log('✅ 运营后台已启动（一次只展开一个集团）');
+    </script>
+</body>
+</html>
