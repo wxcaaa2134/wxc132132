@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>原型导航首页</title>
+</head>
+<body>
+    <h2>收款小程序原型入口</h2>
+    <ul>
+        <li><a href="登录.html">登录页面</a></li>
+        <li><a href="收款小程序-集团端.html">收款小程序-集团端</a></li>
+        <li><a href="收款小程序-商户端_1.html">收款小程序-商户端</a></li>
+        <li><a href="收款小程序-运营后台mvp_副本.html">收款小程序-运营后台</a></li>
+    </ul>
+</body>
+</html>
